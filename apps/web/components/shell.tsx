@@ -4,7 +4,6 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { useEffect } from 'react'
 import { Calendar, ChartNoAxesColumn, Hammer, Layers, Settings } from 'lucide-react'
-import { toast } from 'sonner'
 import { useMe, useRefresh, useSend } from '@/lib/api'
 import { startEmpty } from '@/lib/trial-store'
 import { Logo } from './logo'
@@ -41,7 +40,6 @@ function TrialBar({ kind }: { kind?: string }) {
               onClick={() => {
                 startEmpty()
                 void refresh()
-                toast('Your own plan is ready to set up.')
               }}
             >
               Start my own plan

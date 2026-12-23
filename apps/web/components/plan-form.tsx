@@ -75,7 +75,7 @@ export function PlanForm({
       <p className="mt-6 text-lg" aria-live="polite">
         That is <b>{plural(pace.perDay, 'problem')} a day</b>
         {pace.daysLeft && pace.fits < pace.left
-          ? `. There is time for ${pace.fits} of the ${pace.left} problems, so you will see every topic, starting with the basics.`
+          ? `. There is time for ${pace.fits} of the ${pace.left} problems. It starts with the basics of each topic.`
           : `, ${pace.left} to go.`}
       </p>
       <button className="button-ink mt-4 w-full text-lg sm:w-auto" disabled={save.isPending}>

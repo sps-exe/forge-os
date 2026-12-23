@@ -134,7 +134,7 @@ function Site({ platform, handle }: { platform: Platform; handle: string }) {
       <Loaded query={query}>
         {(stats) => (
           <>
-            <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-2">
               {FACTS[platform](stats).map(([value, label]) => (
                 <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
                   <dt className="leading-snug">{label}</dt>

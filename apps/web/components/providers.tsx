@@ -12,13 +12,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={client}>
       {children}
       <Toaster
-        position="top-center"
+        position="bottom-center"
+        visibleToasts={1}
+        duration={3500}
+        mobileOffset={{ bottom: 80 }}
         toastOptions={{
           style: {
             background: '#23161a',
             color: '#ffc93c',
             border: '2px solid #ffc93c',
             fontSize: 16,
+            fontFamily: 'inherit',
           },
         }}
       />
