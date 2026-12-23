@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "npx pnpm --filter @forge/database db:push --accept-data-loss && npx pnpm --filter @forge/web build",
-  "installCommand": "npx pnpm install",
+  "installCommand": "npx pnpm@11.22.0 install",
+  "buildCommand": "(npx pnpm@11.22.0 db:push || echo 'Database not updated') && npx pnpm@11.22.0 build",
   "outputDirectory": "apps/web/.next"
 }

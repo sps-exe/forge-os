@@ -1,0 +1,109 @@
+import { z } from 'zod'
+import { isDay, isTimezone } from './days'
+import type { Forge } from './forge'
+import { ForgeError, PLATFORMS } from './types'
+
+const link = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (v) => v === '' || (/^https?:\/\//i.test(v) && URL.canParse(v)),
+    'The link must start with https://',
+  )
+  .optional()
+
+export const platformInput = z.enum(PLATFORMS)
+
+export const handleInput = z
+  .string()
+  .trim()
+  .regex(/^[\w.-]{1,40}$/, 'A username only has letters, numbers, dots, dashes and underscores.')
+
+const planBody = z.object({
+  timezone: z.string().refine(isTimezone, 'Choose a time zone from the list.').optional(),
+  interviewOn: z.string().refine(isDay, 'Choose a date.').nullable().optional(),
+  startRound: z.number().int().min(1).max(3).optional(),
+})
+const taskBody = z.object({
+  title: z.string().trim().min(1, 'Write what you want to do.').max(120),
+  url: link,
+})
+const moveBody = z.object({
+  id: z.string(),
+  status: z.enum(['PENDING', 'COMPLETED', 'SKIPPED']),
+})
+const notes = z.string().trim().max(1000).optional()
+const solveBody = z.object({ id: z.string(), confident: z.boolean(), notes })
+const cardBody = z.object({
+  title: z.string().trim().min(1, 'Give the card a name.').max(120),
+  topic: z.string().trim().min(1, 'Write a topic.').max(64),
+  difficulty: z.enum(['Easy', 'Medium', 'Hard']),
+  notes,
+  solutionUrl: link,
+})
+const reviewBody = z.object({ id: z.string(), remembered: z.boolean() })
+const idBody = z.object({ id: z.string() })
+const connectBody = z.object({ platform: platformInput, handle: handleInput })
+const platformBody = z.object({ platform: platformInput })
+
+export function check<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value)
+  if (result.success) return result.data
+  throw new ForgeError(400, result.error.issues[0]?.message ?? 'Please check what you typed.')
+}
+
+/** The whole API. The server and /try both go through here, so they check and do the same things. */
+export async function handle(forge: Forge, method: string, path: string, body?: unknown) {
+  switch (`${method} ${path}`) {
+    case 'GET me':
+      return forge.me()
+    case 'PATCH me':
+      return forge.savePlan(check(planBody, body))
+    case 'DELETE me':
+      return forge.deleteEverything()
+
+    case 'GET tasks':
+      return forge.tasks()
+    case 'POST tasks':
+      return forge.addTask(check(taskBody, body))
+    case 'PATCH tasks': {
+      const { id, status } = check(moveBody, body)
+      return forge.moveTask(id, status)
+    }
+    case 'POST tasks/solve': {
+      const { id, confident, notes } = check(solveBody, body)
+      return forge.solve(id, confident, notes)
+    }
+    case 'POST tasks/know':
+      return forge.alreadyKnow(check(idBody, body).id)
+    case 'POST tasks/another':
+      return forge.anotherProblem()
+
+    case 'GET cards':
+      return forge.cards()
+    case 'POST cards':
+      return forge.addCard(check(cardBody, body))
+    case 'PATCH cards': {
+      const { id, remembered } = check(reviewBody, body)
+      return forge.reviewCard(id, remembered)
+    }
+    case 'DELETE cards':
+      return forge.removeCard(check(idBody, body).id)
+
+    case 'GET accounts':
+      return forge.accounts()
+    case 'POST accounts': {
+      const { platform, handle } = check(connectBody, body)
+      return forge.connect(platform, handle)
+    }
+    case 'DELETE accounts':
+      return forge.disconnect(check(platformBody, body).platform)
+
+    case 'GET progress':
+      return forge.progress()
+  }
+  if (method === 'GET' && path.startsWith('stats/'))
+    return forge.stats(check(platformInput, path.slice(6)))
+  throw new ForgeError(404, 'There is nothing at this address.')
+}

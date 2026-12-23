@@ -1,35 +1,33 @@
 {
   "name": "forge",
   "private": true,
-  "version": "0.1.0",
-  "description": "Forge — the daily operating system for software engineers",
-  "packageManager": "pnpm@9.15.0",
+  "version": "0.2.0",
+  "description": "One daily page for people preparing for coding interviews",
+  "packageManager": "pnpm@11.22.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
-    "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
-    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
+    "dev": "pnpm --filter @forge/web dev",
+    "build": "pnpm --filter @forge/web build",
+    "start": "pnpm --filter @forge/web start",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "format": "prettier --write .",
     "postinstall": "pnpm db:generate",
     "db:generate": "pnpm --filter @forge/database db:generate",
-    "db:migrate": "pnpm --filter @forge/database db:migrate",
-    "db:push": "pnpm --filter @forge/database db:push",
-    "db:seed": "pnpm --filter @forge/database db:seed",
-    "db:studio": "pnpm --filter @forge/database db:studio"
+    "db:push": "pnpm --filter @forge/database db:push"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
+    "@next/eslint-plugin-next": "^15.5.31",
     "eslint": "^9.17.0",
-    "eslint-config-prettier": "^9.1.0",
-    "next": "^15.1.3",
-    "playwright": "^1.62.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "prettier": "^3.4.2",
     "prettier-plugin-tailwindcss": "^0.6.9",
-    "turbo": "^2.3.3",
-    "typescript-eslint": "^8.19.0"
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0",
+    "vitest": "^4.1.11"
   }
 }

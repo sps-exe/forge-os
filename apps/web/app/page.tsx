@@ -1,23 +1,70 @@
-"use client";
+import Link from 'next/link'
+import { FirstBlade } from '@/components/first-blade'
+import { Logo } from '@/components/logo'
 
-import { Header } from "@/components/landing/header";
-import { HeroSection } from "@/components/landing/hero-section";
-import { MarqueeSection } from "@/components/landing/marquee-section";
-import { FeaturesShowcase } from "@/components/landing/features-showcase";
-import { FaqSection } from "@/components/landing/faq-section";
-import { CtaSection } from "@/components/landing/cta-section";
-import { Footer } from "@/components/landing/footer";
+const PARTS = [
+  {
+    title: 'Know what to solve today',
+    text: 'One named problem for your level, from the 12 topics interviews ask about. Tell it your interview date and it sets the pace.',
+  },
+  {
+    title: 'Remember what you solved',
+    text: 'Every problem turns into a card. It comes back after 1, 3, 7, 14 and 30 days, until you know it.',
+  },
+  {
+    title: 'See where you are weak',
+    text: 'Each topic shows what you solved, what needed help, and what is still open.',
+  },
+]
 
-export default function LandingPage() {
+export default function Home() {
   return (
-    <div className="bg-background min-h-screen selection:bg-primary/30">
-      <Header />
-      <HeroSection />
-      <MarqueeSection />
-      <FeaturesShowcase />
-      <FaqSection />
-      <CtaSection />
-      <Footer />
-    </div>
-  );
+    <>
+      <header className="bg-ink text-page on-ink">
+        <div className="wrap flex h-16 items-center justify-between">
+          <Logo />
+          <Link href="/sign-in" className="link">
+            Sign in
+          </Link>
+        </div>
+      </header>
+      <main>
+        <FirstBlade />
+        <div className="wrap grid gap-x-14 gap-y-6 py-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-end lg:py-14">
+          <h1 className="text-4xl sm:text-6xl">
+            Get ready for your coding interview, one hit a day.
+          </h1>
+          <div>
+            <p className="text-lg">
+              Forge OS tells you what to solve today, and brings it back before you forget it.
+            </p>
+            {/* A full page load, because /try sets a cookie */}
+            <a href="/try" className="button-ink mt-4 w-full text-lg">
+              Try it now
+            </a>
+            <p className="mt-2">No account needed. It opens with sample data.</p>
+          </div>
+        </div>
+        <section className="wrap pb-16">
+          <h2 className="sr-only">What it does</h2>
+          <ul className="grid gap-8 lg:grid-cols-3">
+            {PARTS.map((part) => (
+              <li key={part.title} className="border-ink border-t-4 pt-4">
+                <h3 className="text-2xl">{part.title}</h3>
+                <p className="mt-2">{part.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </main>
+      <footer className="bg-ink text-page on-ink">
+        <div className="wrap flex flex-wrap items-center justify-between gap-x-6 py-4">
+          <p>Made by Shaurya Pratap Singh</p>
+          <a className="link" href="https://github.com/sps-exe/forge-os">
+            Code on GitHub
+          </a>
+        </div>
+      </footer>
+    </>
+  )
 }

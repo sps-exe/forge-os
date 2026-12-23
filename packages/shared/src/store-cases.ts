@@ -1,0 +1,164 @@
+import { expect, it } from 'vitest'
+import { Forge } from './forge'
+import { problemUrl } from './problems'
+import { handle } from './router'
+import type { PlatformStats, Store } from './types'
+
+export const stats = (handle: string, recent: string[] = []): PlatformStats => ({
+  handle,
+  solvedCount: 10,
+  rating: null,
+  maxRating: null,
+  rank: null,
+  streak: null,
+  details: { easy: 10, medium: 0, hard: 0, recent },
+  capturedAt: new Date(0).toISOString(),
+})
+
+/** The same story is played against every store, so /try and accounts cannot drift apart. */
+export function storeCases(newStore: () => Promise<Store>) {
+  async function start(plan: Record<string, unknown> = {}) {
+    const clock = { now: new Date('2026-12-21T09:00:00Z') }
+    const site: { answer: () => PlatformStats } = { answer: () => stats('asha') }
+    const store = await newStore()
+    const forge = new Forge(
+      store,
+      async () => site.answer(),
+      () => clock.now,
+    )
+    await handle(forge, 'PATCH', 'me', { timezone: 'UTC', startRound: 1, ...plan })
+    const today = async () => {
+      const result = await forge.tasks()
+      if (!result.ready) throw new Error('No plan')
+      return result
+    }
+    const nextDay = (count = 1) => (clock.now = new Date(clock.now.getTime() + count * 864e5))
+    const problem = async () =>
+      (await today()).tasks.find((t) => t.problem && t.status === 'PENDING')!
+    return { forge, store, clock, site, today, nextDay, problem }
+  }
+
+  it('asks for a plan first, then gives one named problem and one question', async () => {
+    const forge = new Forge(await newStore(), async () => stats('x'))
+    expect(await forge.tasks()).toMatchObject({ ready: false })
+    const { today } = await start()
+    const { tasks, streak } = await today()
+    expect(tasks.map((t) => t.type)).toEqual(['LEETCODE_DAILY', 'INTERVIEW_QUESTION'])
+    expect(tasks[0]).toMatchObject({ title: 'Two Sum', url: problemUrl('two-sum') })
+    expect(streak.current).toBe(0)
+  })
+
+  it('gives more problems when the interview is close', async () => {
+    const { today } = await start({ interviewOn: '2026-12-31' })
+    expect((await today()).tasks.filter((t) => t.problem)).toHaveLength(3)
+  })
+
+  it('makes a card from a solved problem and brings it back on the right days', async () => {
+    const { forge, problem, today, nextDay } = await start()
+    const { id } = await problem()
+    await forge.solve(id, false, 'Use a map')
+    expect((await forge.cards()).due).toHaveLength(0)
+
+    nextDay()
+    expect((await today()).tasks[0]).toMatchObject({ type: 'REVISION', status: 'PENDING' })
+    const [card] = (await forge.cards()).due
+    expect(card).toMatchObject({ title: 'Two Sum', notes: 'Use a map', intervalDays: 1 })
+    await expect(forge.moveTask((await today()).tasks[0]!.id, 'COMPLETED')).rejects.toThrow('still')
+
+    expect(await forge.reviewCard(card!.id, true)).toEqual({ intervalDays: 3 })
+    expect((await today()).tasks[0]).toMatchObject({ type: 'REVISION', status: 'COMPLETED' })
+    await expect(forge.reviewCard(card!.id, true)).rejects.toThrow('not due')
+
+    nextDay(2)
+    expect((await forge.cards()).due).toHaveLength(0)
+    nextDay()
+    expect(await forge.reviewCard(card!.id, false)).toEqual({ intervalDays: 1 })
+    const arrays = (await forge.progress()).topics[0]!
+    expect(arrays.problems[0]).toMatchObject({ slug: 'two-sum', state: 'weak' })
+  })
+
+  it('keeps the streak over one missed day and ends it after two', async () => {
+    const { forge, problem, today, nextDay } = await start()
+    await forge.solve((await problem()).id, true)
+    expect((await today()).streak.current).toBe(1)
+    nextDay(2)
+    expect((await today()).streak).toEqual({ current: 1, best: 1, atRisk: true })
+    await forge.solve((await problem()).id, true)
+    expect((await today()).streak).toMatchObject({ current: 2, atRisk: false })
+    nextDay(3)
+    expect((await today()).streak).toMatchObject({ current: 0, best: 2 })
+  })
+
+  it('takes everything back on undo', async () => {
+    const { forge, problem, today } = await start()
+    const { id } = await problem()
+    await forge.solve(id, true)
+    await forge.moveTask(id, 'PENDING')
+    expect((await today()).streak.current).toBe(0)
+    expect((await forge.cards()).later).toHaveLength(0)
+    expect((await problem()).title).toBe('Two Sum')
+  })
+
+  it('makes one task list and one card when everything happens twice at once', async () => {
+    const { forge, problem, today } = await start()
+    await Promise.all([forge.tasks(), forge.tasks(), forge.tasks()])
+    expect((await today()).tasks).toHaveLength(2)
+    const { id } = await problem()
+    await Promise.all([forge.solve(id, true), forge.solve(id, true)])
+    expect((await forge.cards()).later).toHaveLength(1)
+  })
+
+  it('swaps a problem the person already knows, and never offers it again', async () => {
+    const { forge, problem, nextDay } = await start()
+    await forge.alreadyKnow((await problem()).id)
+    expect((await problem()).title).toBe('Valid Palindrome')
+    nextDay()
+    expect((await problem()).title).toBe('Valid Palindrome')
+    expect((await forge.cards()).later).toHaveLength(0)
+  })
+
+  it('refuses tasks from another day', async () => {
+    const { forge, problem, nextDay } = await start()
+    const { id } = await problem()
+    nextDay()
+    await expect(forge.solve(id, true)).rejects.toThrow('another day')
+    await expect(forge.moveTask(id, 'SKIPPED')).rejects.toThrow('another day')
+  })
+
+  it('allows several own tasks a day, up to ten', async () => {
+    const { forge, today } = await start()
+    for (let i = 0; i < 10; i += 1) await handle(forge, 'POST', 'tasks', { title: `Task ${i}` })
+    expect((await today()).tasks.filter((t) => t.type === 'CUSTOM')).toHaveLength(10)
+    await expect(handle(forge, 'POST', 'tasks', { title: 'Too many' })).rejects.toThrow('up to 10')
+  })
+
+  it('notices problems solved on LeetCode', async () => {
+    const { forge, site, today } = await start()
+    await today()
+    site.answer = () => stats('asha', ['two-sum', 'subsets', 'not-in-the-plan'])
+    await handle(forge, 'POST', 'accounts', { platform: 'LEETCODE', handle: 'asha' })
+    expect((await today()).tasks[0]).toMatchObject({ title: 'Two Sum', seenOnLeetCode: true })
+    const solved = (await forge.progress()).topics.flatMap((t) => t.problems)
+    expect(solved.filter((p) => p.state !== 'new').map((p) => p.slug)).toEqual(['subsets'])
+  })
+
+  it('shows the last numbers when a site is down, and says that they are old', async () => {
+    const { forge, site } = await start()
+    await forge.connect('CODEFORCES', 'asha')
+    site.answer = () => {
+      throw new Error('down')
+    }
+    expect(await forge.stats('CODEFORCES')).toMatchObject({ solvedCount: 10, old: true })
+    await forge.disconnect('CODEFORCES')
+    await expect(forge.stats('CODEFORCES')).rejects.toThrow('not connected')
+  })
+
+  it('forgets everything when asked', async () => {
+    const { forge, store, problem } = await start()
+    await forge.solve((await problem()).id, true)
+    await forge.deleteEverything()
+    expect(await store.cards()).toEqual([])
+    expect(await store.solved()).toEqual([])
+    expect(await store.days()).toEqual([])
+  })
+}

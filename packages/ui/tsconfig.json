@@ -1,4 +1,0 @@
-{
-  "extends": "@forge/config/tsconfig/react-library.json",
-  "include": ["src"]
-}
