@@ -115,7 +115,11 @@ function Data({ kind, email }: { kind: string; email: string | null }) {
               : 'the plan, cards and streak'
             if (!confirm(`Delete ${what}? This cannot be undone.`)) return
             removeAll.mutate(undefined, {
-              onSuccess: () => (account ? void leave() : toast('Deleted. You can start again.')),
+              onSuccess: () => {
+                if (account) return void leave()
+                void refresh()
+                toast('Deleted. You can start again.')
+              },
             })
           }}
         >

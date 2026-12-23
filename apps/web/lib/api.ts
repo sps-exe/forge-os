@@ -69,6 +69,7 @@ export function useSend<Body, T = null>(method: string, path: string) {
   return useMutation({
     mutationFn: (body: Body) => send(method, path, body) as Promise<T>,
     onError: (error) => toast.error(error.message),
-    onSettled: refresh,
+    // After deleting an account there is nothing left to read.
+    onSettled: method === 'DELETE' && path === 'me' ? undefined : refresh,
   })
 }

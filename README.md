@@ -16,11 +16,12 @@ People preparing for coding interviews lose time deciding what to practise, forg
 
 - **Names today's problem.** The plan has 72 free LeetCode problems, six for each of 12 interview topics. You meet every topic early, then again with harder problems
 - **Fits your interview date.** It sets one to three problems a day, and says so when there is not enough time for all of them
-- **Turns every solved problem into a card.** A card comes back after 1, 3, 7, 14 and 30 days. If you forget it, it starts again from one day
+- **Turns the problems you finish here into cards.** A card comes back after 1, 3, 7, 14 and 30 days. If you forget it, it starts again from one day
 - **Shows your weak topics**, based on where you needed help or forgot a card
 - **Keeps your streak alive.** One task a day is enough, and one missed day a week is forgiven
 - **Lists the next LeetCode and Codeforces contests**, and puts them in your calendar
-- **Notices what you solve on LeetCode** if you add your username, and shows your Codeforces and GitHub numbers
+- **Checks your last 20 solved LeetCode problems** if you add your username, and ticks off those in the plan. It also shows your Codeforces and GitHub numbers
+- **Shows its reasons.** You can see why this problem is next, how the pace and the finish date are worked out, and play through what remembering or forgetting does to a card
 
 The forge at the top is the progress bar: every finished task turns a piece of hot iron into blade, the fire grows with your streak, and each day you practise this week hangs a small blade on the wall.
 
@@ -50,6 +51,8 @@ pnpm dev
 Open http://localhost:3100. The version without an account works right away.
 
 To use accounts, copy `.env.example` to `.env`, fill it in, and run `pnpm db:push` to create the tables.
+
+The build never changes the database. After an update that changes `packages/database/prisma/schema.prisma`, make a backup, look at the difference with `prisma migrate diff`, and run `pnpm db:push` once before the new version goes live. Until then, accounts show a message and the version without an account keeps working.
 
 | Variable | What it is |
 | --- | --- |
