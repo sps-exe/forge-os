@@ -9,7 +9,7 @@ const PARTS = [
   },
   {
     title: 'Remember what you solved',
-    text: 'Every problem turns into a card. It comes back after 1, 3, 7, 14 and 30 days, until you know it.',
+    text: 'Finish a problem and it turns into a card. It comes back after 1, 3, 7, 14 and 30 days, until you know it.',
   },
   {
     title: 'See where you are weak',
@@ -29,9 +29,8 @@ export default function Home() {
         </div>
       </header>
       <main>
-        <FirstBlade />
-        <div className="wrap grid gap-x-14 gap-y-6 py-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-end lg:py-14">
-          <h1 className="text-4xl sm:text-6xl">
+        <div className="wrap grid gap-x-14 gap-y-6 py-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-center">
+          <h1 className="text-4xl sm:text-5xl">
             Get ready for your coding interview, one hit a day.
           </h1>
           <div>
@@ -45,7 +44,8 @@ export default function Home() {
             <p className="mt-2">No account needed. It opens with sample data.</p>
           </div>
         </div>
-        <section className="wrap pb-16">
+        <FirstBlade />
+        <section className="wrap py-14">
           <h2 className="sr-only">What it does</h2>
           <ul className="grid gap-8 lg:grid-cols-3">
             {PARTS.map((part) => (

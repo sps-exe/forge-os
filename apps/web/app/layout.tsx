@@ -15,9 +15,11 @@ const description =
   'Tells you which problem to solve today, brings back the ones you would forget, and fits it all in before your interview.'
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://forge-app-sps-exe.vercel.app'),
   title: { default: title, template: '%s | Forge OS' },
   description,
   openGraph: { title, description, type: 'website' },
+  twitter: { card: 'summary_large_image' },
 }
 
 export const viewport: Viewport = { themeColor: '#23161a' }

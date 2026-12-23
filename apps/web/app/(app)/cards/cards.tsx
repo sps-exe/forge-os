@@ -4,17 +4,35 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { nextInterval, REVIEW_STEPS } from '@forge/shared'
+import { nextInterval } from '@forge/shared'
 import { Loaded } from '@/components/loaded'
 import { useCards, useSend } from '@/lib/api'
-import { dateOf } from '@/lib/format'
+import { useKeepFocus } from '@/lib/focus'
+import { dateOf, plural } from '@/lib/format'
+import { FollowACard } from './follow-a-card'
+import { ReviewTrack } from './review-track'
 
 type Card = NonNullable<ReturnType<typeof useCards>['data']>['due'][number]
 
 const inDays = (count: number) => (count === 1 ? 'tomorrow' : `in ${count} days`)
 
-function Review({ card, left }: { card: Card; left: number }) {
+interface Answered {
+  card: Card
+  remembered: boolean
+  intervalDays: number
+}
+
+function Review({
+  card,
+  left,
+  onAnswer,
+}: {
+  card: Card
+  left: number
+  onAnswer: (answered: Answered) => void
+}) {
   const [open, setOpen] = useState(false)
+  const box = useKeepFocus<HTMLDivElement>(open)
   const review = useSend<{ id: string; remembered: boolean }, { intervalDays: number }>(
     'PATCH',
     'cards',
@@ -22,14 +40,11 @@ function Review({ card, left }: { card: Card; left: number }) {
   const answer = (remembered: boolean) =>
     review.mutate(
       { id: card.id, remembered },
-      {
-        onSuccess: ({ intervalDays }) =>
-          toast(`Saved. ${card.title} comes back ${inDays(intervalDays)}.`),
-      },
+      { onSuccess: ({ intervalDays }) => onAnswer({ card, remembered, intervalDays }) },
     )
 
   return (
-    <div className="bg-ink text-page on-ink rounded-md p-5 sm:p-8">
+    <div ref={box} tabIndex={-1} className="outline-none">
       <p className="font-bold">{left === 1 ? 'Last card for today' : `${left} cards for today`}</p>
       <h2 className="mt-1 break-words text-2xl sm:text-4xl">{card.title}</h2>
       <p className="mt-2 text-lg">
@@ -72,6 +87,43 @@ function Review({ card, left }: { card: Card; left: number }) {
             </button>
           </div>
         </>
+      )}
+    </div>
+  )
+}
+
+/** Shows what the answer did to the card before the next one comes. */
+function Result({
+  answered: { card, remembered, intervalDays },
+  left,
+  onNext,
+}: {
+  answered: Answered
+  left: number
+  onNext: () => void
+}) {
+  const same = card.intervalDays === intervalDays
+  return (
+    <div role="status">
+      <p className="font-bold">{card.title}</p>
+      <h2 className="mb-5 mt-1 text-2xl sm:text-4xl">
+        {remembered ? 'You remembered it' : 'You forgot it, that is fine'}
+      </h2>
+      <ReviewTrack from={card.intervalDays} to={intervalDays} />
+      <p className="mt-5 max-w-xl text-lg">
+        {same
+          ? `The card stays at ${plural(intervalDays, 'day')}.`
+          : `The card moved ${remembered ? 'up' : 'back'} from ${plural(card.intervalDays, 'day')} to ${plural(intervalDays, 'day')}.`}{' '}
+        You see it again {inDays(intervalDays)}.
+      </p>
+      {left ? (
+        <button className="button-page mt-5" onClick={onNext} autoFocus>
+          Next card
+        </button>
+      ) : (
+        <Link href="/today" className="button-page mt-5">
+          All cards done, back to today
+        </Link>
       )}
     </div>
   )
@@ -147,9 +199,10 @@ function NewCard({ onDone }: { onDone: () => void }) {
 function Later({ cards }: { cards: Card[] }) {
   const remove = useSend<{ id: string }>('DELETE', 'cards')
   const [all, setAll] = useState(false)
+  const list = useKeepFocus<HTMLUListElement>(`${cards.length} ${all}`)
   return (
     <>
-      <ul className="rows mt-3">
+      <ul ref={list} tabIndex={-1} className="rows mt-3 outline-none">
         {(all ? cards : cards.slice(0, 5)).map((card) => (
           <li key={card.id} className="flex items-center gap-4">
             <div className="min-w-0 flex-1 leading-snug">
@@ -179,39 +232,19 @@ function Later({ cards }: { cards: Card[] }) {
   )
 }
 
-function Steps() {
-  return (
-    <section className="mt-12 max-w-2xl">
-      <h2 className="text-xl">When a card comes back</h2>
-      <ol className="mt-4 grid grid-cols-5 gap-1 text-center">
-        {REVIEW_STEPS.map((step, i) => (
-          <li key={step} className="flex flex-col justify-end">
-            <span className="bg-brick rounded-t-md" style={{ height: 12 + i * 16 }} />
-            <span className="bg-ink text-page font-poster rounded-b-md py-2 text-lg leading-tight">
-              {step}
-            </span>
-            <span className="mt-1">{step === 1 ? 'day' : 'days'}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-3">
-        Each time you remember a card, it waits longer. If you forget it, it starts again from one
-        day.
-      </p>
-    </section>
-  )
-}
-
 export function Cards() {
   const query = useCards()
   const [adding, setAdding] = useState(false)
+  const [answered, setAnswered] = useState<Answered | null>(null)
+  const opener = useKeepFocus<HTMLButtonElement>(adding)
+  const box = useKeepFocus<HTMLDivElement>(`${answered?.card.id} ${query.data?.due[0]?.id}`)
 
   return (
     <div className="wrap pt-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl sm:text-4xl">{adding ? 'New card' : 'Remember what you solved'}</h1>
         {!adding && (
-          <button className="button-line" onClick={() => setAdding(true)}>
+          <button ref={opener} className="button-line" onClick={() => setAdding(true)}>
             <Plus className="size-5" aria-hidden /> New card
           </button>
         )}
@@ -222,14 +255,31 @@ export function Cards() {
         <Loaded query={query}>
           {({ due, later }) => (
             <>
-              {due[0] && (
-                <Review
-                  key={`${due[0].id}-${due[0].reviewCount}`}
-                  card={due[0]}
-                  left={due.length}
-                />
+              {(answered || due[0]) && (
+                <div
+                  ref={box}
+                  tabIndex={-1}
+                  className="bg-ink text-page on-ink rounded-md p-5 outline-none sm:p-8"
+                >
+                  {answered ? (
+                    <Result
+                      answered={answered}
+                      left={due.length}
+                      onNext={() => setAnswered(null)}
+                    />
+                  ) : (
+                    due[0] && (
+                      <Review
+                        key={due[0].id}
+                        card={due[0]}
+                        left={due.length}
+                        onAnswer={setAnswered}
+                      />
+                    )
+                  )}
+                </div>
               )}
-              {!due.length && (
+              {!due.length && !answered && (
                 <>
                   <p className="mb-4 max-w-xl text-lg">
                     {later.length
@@ -247,7 +297,7 @@ export function Cards() {
                   <Later cards={later} />
                 </>
               )}
-              <Steps />
+              <FollowACard />
             </>
           )}
         </Loaded>

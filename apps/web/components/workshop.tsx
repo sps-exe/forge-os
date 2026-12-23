@@ -66,7 +66,7 @@ export function Workshop({
     <svg
       viewBox="0 0 1760 420"
       preserveAspectRatio="xMidYMax slice"
-      className="bg-brick block h-[clamp(240px,28vw,460px)] w-full"
+      className="bg-brick -mb-px block h-[clamp(240px,28vw,460px)] w-full"
       role="img"
       aria-label={`A forge. Today's blade is ${done} of ${total} pieces finished. The fire has burned for ${streak} ${streak === 1 ? 'day' : 'days'}.`}
     >

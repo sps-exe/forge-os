@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { addDays, dayIn, paceOf, problemsLeft, type Day, type Plan } from '@forge/shared'
 import { useSend } from '@/lib/api'
-import { plural } from '@/lib/format'
+import { PaceTrack } from './pace-track'
 
 const LEVELS = [
   { round: 1, title: 'I am new to this', text: 'Start with the easiest problems.' },
@@ -72,12 +72,9 @@ export function PlanForm({
         />
       </label>
       <p className="mt-1">No date yet? Leave it empty.</p>
-      <p className="mt-6 text-lg" aria-live="polite">
-        That is <b>{plural(pace.perDay, 'problem')} a day</b>
-        {pace.daysLeft && pace.fits < pace.left
-          ? `. There is time for ${pace.fits} of the ${pace.left} problems. It starts with the basics of each topic.`
-          : `, ${pace.left} to go.`}
-      </p>
+      <div className="mt-7" aria-live="polite">
+        <PaceTrack pace={pace} today={today} />
+      </div>
       <button className="button-ink mt-4 w-full text-lg sm:w-auto" disabled={save.isPending}>
         {button}
       </button>

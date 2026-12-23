@@ -68,7 +68,9 @@ function advice(topics: Topic[]) {
   const most = [...new Set(weak)].sort(
     (a, b) => weak.filter((n) => n === b).length - weak.filter((n) => n === a).length,
   )[0]
-  return `Practise ${most!.toLowerCase()} first. You needed help there most often.`
+  const topic = topics.find((t) => t.name === most)!
+  const tried = topic.problems.filter((p) => p.state !== 'new').length
+  return `Practise ${topic.name.toLowerCase()} first. You needed help with ${weak.filter((n) => n === most).length} of the ${tried} you did there, or forgot them since.`
 }
 
 const WEEKS = 14
