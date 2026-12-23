@@ -47,6 +47,11 @@ describe('what people type', () => {
     await expect(send(method, path, body)).rejects.toMatchObject({ status: 400 })
   })
 
+  it('says what is wrong in plain words', async () => {
+    await expect(send('POST', 'tasks', { title: 'x'.repeat(121) })).rejects.toThrow('at most 120')
+    await expect(send('POST', 'tasks', { title: 5 })).rejects.toThrow('check what you typed')
+  })
+
   it('answers unknown addresses with 404', async () => {
     await expect(send('GET', 'secrets')).rejects.toMatchObject({ status: 404 })
   })

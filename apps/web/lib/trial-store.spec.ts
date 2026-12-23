@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { Forge, memoryStore } from '@forge/shared'
-import { sampleState, SAMPLE_HANDLE, trialLookup } from './trial-store'
+import { isOldSample, sampleState, SAMPLE_HANDLE, trialLookup } from './trial-store'
 
 describe('sample data', () => {
   const now = new Date('2026-12-23T10:00:00Z')
+
+  it('is replaced on the next day, but a real plan never is', () => {
+    const state = sampleState(now, 'Asia/Kolkata')
+    const tomorrow = new Date(now.getTime() + 864e5)
+    expect(isOldSample(state, now)).toBe(false)
+    expect(isOldSample(state, tomorrow)).toBe(true)
+    state.profile.kind = 'browser'
+    expect(isOldSample(state, tomorrow)).toBe(false)
+  })
 
   it('works in the real app and has something to do on every page', async () => {
     let state = sampleState(now, 'Asia/Kolkata')

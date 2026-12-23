@@ -24,11 +24,11 @@ function TrialBar({ kind }: { kind?: string }) {
         <p className="py-2">
           {sample ? (
             <>
-              <b>This is sample data.</b> Press anything you like.
+              <b>This is sample data.</b> Press anything. It starts fresh every day.
             </>
           ) : (
             <>
-              <b>Saved in this browser only.</b> Sign in to use it on your other devices.
+              <b>Saved in this browser only.</b> It does not move to an account.
             </>
           )}
         </p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextInterval, paceOf, problemsLeft } from './plan'
+import { nextInterval, paceOf, problemsLeft, reasonFor } from './plan'
 import { problemAt, PROBLEMS } from './problems'
 
 describe('review steps', () => {
@@ -22,6 +22,18 @@ describe('problems', () => {
   it('meets every topic once before any topic twice', () => {
     const first = problemsLeft(new Set(), 1).slice(0, 12)
     expect(new Set(first.map((p) => p.topic)).size).toBe(12)
+  })
+
+  it('explains the next problem by the same line that chose it', () => {
+    const solved = new Set(
+      problemsLeft(new Set(), 1)
+        .slice(0, 25)
+        .map((p) => p.slug),
+    )
+    const next = problemsLeft(solved, 1)[0]!
+    const { round, turn, number, line } = reasonFor(next, solved)
+    expect({ round, turn, number }).toEqual({ round: 2, turn: 1, number: 3 })
+    expect(line.map((l) => l.state)).toEqual(['solved', 'this', ...Array(10).fill('waiting')])
   })
 
   it('leaves out solved problems and earlier rounds', () => {
@@ -47,6 +59,16 @@ describe('pace', () => {
   it('goes up as the interview gets closer, but never above three', () => {
     expect(paceOf(72, '2027-01-10', today).perDay).toBe(2)
     expect(paceOf(72, '2026-12-11', today)).toMatchObject({ perDay: 3, daysLeft: 10, fits: 30 })
+  })
+
+  it('keeps the interview day free', () => {
+    expect(paceOf(5, today, today)).toMatchObject({ perDay: 0, daysLeft: 0, fits: 0 })
+  })
+
+  it('keeps its promise while today is being worked on', () => {
+    const { finishOn, perDay } = paceOf(49, '2027-01-14', today)
+    expect(paceOf(48, '2027-01-14', today, 1)).toMatchObject({ finishOn, perDay, atStart: 49 })
+    expect(paceOf(47, '2027-01-14', today, 2)).toMatchObject({ finishOn, perDay })
   })
 
   it('says when the plan ends', () => {

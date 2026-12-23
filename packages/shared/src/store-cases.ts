@@ -110,11 +110,66 @@ export function storeCases(newStore: () => Promise<Store>) {
 
   it('swaps a problem the person already knows, and never offers it again', async () => {
     const { forge, problem, nextDay } = await start()
-    await forge.alreadyKnow((await problem()).id)
+    const { id } = await problem()
+    await Promise.all([forge.alreadyKnow(id, 'two-sum'), forge.alreadyKnow(id, 'two-sum')])
     expect((await problem()).title).toBe('Valid Palindrome')
+    await forge.alreadyKnow(id, 'two-sum')
+    expect((await problem()).title).toBe('Valid Palindrome')
+    await forge.doNotKnow(id, 'two-sum')
+    expect((await problem()).title).toBe('Two Sum')
+    await forge.alreadyKnow(id, 'two-sum')
     nextDay()
     expect((await problem()).title).toBe('Valid Palindrome')
     expect((await forge.cards()).later).toHaveLength(0)
+  })
+
+  it('adds one more problem at a time', async () => {
+    const { forge, problem, today } = await start()
+    await forge.solve((await problem()).id, true)
+    await forge.anotherProblem()
+    await forge.anotherProblem()
+    expect((await today()).tasks.filter((t) => t.problem)).toHaveLength(2)
+  })
+
+  it('names a problem even if the first version left its own task for today', async () => {
+    const { store, today } = await start()
+    await store.addTasks('2026-12-21', [
+      {
+        id: crypto.randomUUID(),
+        type: 'LEETCODE_DAILY',
+        title: 'Daily Problem Solving',
+        url: 'https://leetcode.com/problemset/all/',
+        status: 'PENDING',
+      },
+    ])
+    expect((await today()).tasks.map((t) => t.title)).not.toContain('Daily Problem Solving')
+    expect((await today()).tasks[0]).toMatchObject({ title: 'Two Sum' })
+  })
+
+  it('does not move the finish date when a problem is solved', async () => {
+    const { forge, problem, today } = await start({ interviewOn: '2027-01-30' })
+    const before = (await today()).pace
+    await forge.solve((await problem()).id, true)
+    expect((await today()).pace).toMatchObject({
+      left: before.left - 1,
+      perDay: before.perDay,
+      finishOn: before.finishOn,
+    })
+  })
+
+  it('gives no new problem on the day of the interview', async () => {
+    const { today, nextDay } = await start({ interviewOn: '2026-12-22' })
+    nextDay()
+    const { tasks, pace } = await today()
+    expect(pace.daysLeft).toBe(0)
+    expect(tasks.filter((t) => t.problem)).toHaveLength(0)
+  })
+
+  it('stores text with a null character in it', async () => {
+    const { forge, today } = await start()
+    await handle(forge, 'POST', 'tasks', { title: 'a\0b' })
+    expect((await today()).tasks.at(-1)?.title).toBe('ab')
+    await handle(forge, 'DELETE', 'cards', { id: 'x\0' })
   })
 
   it('refuses tasks from another day', async () => {

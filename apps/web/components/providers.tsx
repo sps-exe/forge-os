@@ -6,7 +6,14 @@ import { Toaster } from 'sonner'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { staleTime: 60 * 1000, retry: 1 } } }),
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          // Without 'always', buttons would wait silently until the internet is back.
+          queries: { staleTime: 60 * 1000, retry: 1, networkMode: 'always' },
+          mutations: { networkMode: 'always' },
+        },
+      }),
   )
   return (
     <QueryClientProvider client={client}>

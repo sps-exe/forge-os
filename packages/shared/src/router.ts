@@ -3,10 +3,15 @@ import { isDay, isTimezone } from './days'
 import type { Forge } from './forge'
 import { ForgeError, PLATFORMS } from './types'
 
-const link = z
-  .string()
-  .trim()
-  .max(500)
+/** Postgres cannot store the null character, and nobody types it on purpose. */
+const text = (max: number) =>
+  z
+    .string()
+    .transform((v) => v.replaceAll('\0', '').trim())
+    .refine((v) => v.length <= max, `That is too long. Use at most ${max} characters.`)
+const filled = (max: number, message: string) => text(max).refine((v) => v !== '', message)
+
+const link = text(500)
   .refine(
     (v) => v === '' || (/^https?:\/\//i.test(v) && URL.canParse(v)),
     'The link must start with https://',
@@ -26,31 +31,33 @@ const planBody = z.object({
   startRound: z.number().int().min(1).max(3).optional(),
 })
 const taskBody = z.object({
-  title: z.string().trim().min(1, 'Write what you want to do.').max(120),
+  title: filled(120, 'Write what you want to do.'),
   url: link,
 })
 const moveBody = z.object({
   id: z.string(),
   status: z.enum(['PENDING', 'COMPLETED', 'SKIPPED']),
 })
-const notes = z.string().trim().max(1000).optional()
+const notes = text(1000).optional()
 const solveBody = z.object({ id: z.string(), confident: z.boolean(), notes })
 const cardBody = z.object({
-  title: z.string().trim().min(1, 'Give the card a name.').max(120),
-  topic: z.string().trim().min(1, 'Write a topic.').max(64),
+  title: filled(120, 'Give the card a name.'),
+  topic: filled(64, 'Write a topic.'),
   difficulty: z.enum(['Easy', 'Medium', 'Hard']),
   notes,
   solutionUrl: link,
 })
 const reviewBody = z.object({ id: z.string(), remembered: z.boolean() })
-const idBody = z.object({ id: z.string() })
+const idBody = z.object({ id: text(200) })
+const knowBody = z.object({ id: z.string(), slug: z.string() })
 const connectBody = z.object({ platform: platformInput, handle: handleInput })
 const platformBody = z.object({ platform: platformInput })
 
 export function check<T>(schema: z.ZodType<T>, value: unknown): T {
-  const result = schema.safeParse(value)
+  // This message only replaces the validator's own ones, not those written above.
+  const result = schema.safeParse(value, { error: () => 'Please check what you typed.' })
   if (result.success) return result.data
-  throw new ForgeError(400, result.error.issues[0]?.message ?? 'Please check what you typed.')
+  throw new ForgeError(400, result.error.issues[0]!.message)
 }
 
 /** The whole API. The server and /try both go through here, so they check and do the same things. */
@@ -76,7 +83,10 @@ export async function handle(forge: Forge, method: string, path: string, body?: 
       return forge.solve(id, confident, notes)
     }
     case 'POST tasks/know':
-      return forge.alreadyKnow(check(idBody, body).id)
+    case 'DELETE tasks/know': {
+      const { id, slug } = check(knowBody, body)
+      return method === 'POST' ? forge.alreadyKnow(id, slug) : forge.doNotKnow(id, slug)
+    }
     case 'POST tasks/another':
       return forge.anotherProblem()
 

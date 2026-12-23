@@ -12,23 +12,29 @@ export const MOST_A_DAY = 3
 export interface Pace {
   /** Problems still to solve in the rounds this person chose. */
   left: number
+  /** The same number when today began, so that solving one does not change today's plan. */
+  atStart: number
   perDay: number
-  /** Days until the interview, or null without a date in the future. */
+  /** Days until the interview, 0 on the day itself, or null without a date or after it. */
   daysLeft: number | null
   /** How many of the problems left fit before the interview. */
   fits: number
   finishOn: Day
 }
 
-export function paceOf(left: number, interviewOn: Day | null, today: Day): Pace {
-  const daysLeft = interviewOn && interviewOn > today ? daysBetween(today, interviewOn) : null
-  const perDay = daysLeft ? Math.min(MOST_A_DAY, Math.max(1, Math.ceil(left / daysLeft))) : 1
+export function paceOf(left: number, interviewOn: Day | null, today: Day, doneToday = 0): Pace {
+  const daysLeft = interviewOn && interviewOn >= today ? daysBetween(today, interviewOn) : null
+  const atStart = left + doneToday
+  const perDay = daysLeft ? Math.min(MOST_A_DAY, Math.max(1, Math.ceil(atStart / daysLeft))) : 1
+  const stillToday = Math.max(0, perDay - doneToday)
   return {
     left,
-    perDay,
+    atStart,
+    // The day of the interview is for rest and cards.
+    perDay: daysLeft === 0 ? 0 : perDay,
     daysLeft,
-    fits: daysLeft ? Math.min(left, daysLeft * perDay) : left,
-    finishOn: addDays(today, Math.max(0, Math.ceil(left / perDay) - 1)),
+    fits: daysLeft === null ? left : Math.min(left, stillToday + (daysLeft - 1) * perDay),
+    finishOn: addDays(today, Math.ceil(Math.max(0, left - stillToday) / perDay)),
   }
 }
 
@@ -42,6 +48,25 @@ export function problemsLeft(solved: Set<string>, startRound: number): Problem[]
       return [...list.filter((_, i) => i % 2 === 0), ...list.filter((_, i) => i % 2 === 1)]
     })
     .filter((p) => !solved.has(p.slug))
+}
+
+const placeInTopic = (problem: Problem) =>
+  PROBLEMS.filter((p) => p.topic === problem.topic).indexOf(problem)
+
+/** Why this problem is next: its place in the line that problemsLeft works through. */
+export function reasonFor(problem: Problem, solved: Set<string>) {
+  const place = placeInTopic(problem)
+  return {
+    round: problem.round,
+    turn: (place % 2) + 1,
+    number: place + 1,
+    line: PROBLEMS.filter((p) => p.round === problem.round && placeInTopic(p) === place).map(
+      (p) => ({
+        topic: p.topic,
+        state: p === problem ? 'this' : solved.has(p.slug) ? 'solved' : 'waiting',
+      }),
+    ),
+  }
 }
 
 const QUESTIONS = [

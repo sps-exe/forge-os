@@ -114,6 +114,11 @@ export function sampleState(now: Date, timezone: string): MemoryState {
   return state
 }
 
+/** The sample is a story that ends yesterday. A day later it would only show missed days. */
+export const isOldSample = ({ profile, tasks }: MemoryState, now: Date) =>
+  profile.kind === 'sample' &&
+  tasks[0]?.day !== addDays(dayIn(profile.timezone, now), -HISTORY.length)
+
 let inMemory: MemoryState | null = null
 
 const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -130,11 +135,11 @@ function save(state: MemoryState) {
 function load(): MemoryState {
   try {
     const saved = localStorage.getItem(KEY)
-    if (saved) return JSON.parse(saved)
+    if (saved) inMemory = JSON.parse(saved)
   } catch {
     // Unreadable data is replaced with a new sample below.
   }
-  if (!inMemory) showSample()
+  if (!inMemory || isOldSample(inMemory, new Date())) showSample()
   return inMemory!
 }
 

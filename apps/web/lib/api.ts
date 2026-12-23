@@ -16,6 +16,8 @@ async function fetchData(method: string, path: string, body?: unknown) {
   }).catch(() => {
     throw new Error('You seem to be offline. Check your internet and try again.')
   })
+  // The account behind this cookie is gone, so only signing in again can help.
+  if (res.status === 401) location.assign('/sign-in?error=SessionRequired')
   const json = await res.json().catch(() => null)
   if (!res.ok || !json) throw new Error(json?.error ?? 'Something went wrong. Try again.')
   return json.data

@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "npx pnpm@11.22.0 install",
-  "buildCommand": "(npx pnpm@11.22.0 db:push || echo 'Database not updated') && npx pnpm@11.22.0 build",
+  "buildCommand": "npx pnpm@11.22.0 build",
   "outputDirectory": "apps/web/.next"
 }

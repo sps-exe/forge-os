@@ -10,6 +10,9 @@ const ERRORS: Record<string, string> = {
   OAuthAccountNotLinked:
     'You already have an account with this email. Use the button you used last time.',
   AccessDenied: 'Sign-in was cancelled.',
+  SessionRequired: 'Your sign-in has ended. Please sign in again.',
+  Cookies:
+    'Your browser blocks cookies. Allow them for this site, because Forge OS needs one to open the version without an account.',
 }
 
 const NAMES = { github: 'GitHub', google: 'Google' }
@@ -20,7 +23,7 @@ export default async function SignIn({
   searchParams: Promise<{ error?: string }>
 }) {
   const [{ error }, userId] = await Promise.all([searchParams, currentUserId()])
-  if (userId) redirect('/today')
+  if (userId && !error) redirect('/today')
 
   const providers = (['github', 'google'] as const).filter((name) => signInWith[name])
   const open = providers.length > 0

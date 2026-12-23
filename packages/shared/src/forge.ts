@@ -1,5 +1,5 @@
 import { addDays, dayIn, streakOf, weekStart, type Day } from './days'
-import { nextInterval, paceOf, problemsLeft, questionFor } from './plan'
+import { nextInterval, paceOf, problemsLeft, questionFor, reasonFor } from './plan'
 import { problemAt, PROBLEMS, problemUrl, type Problem } from './problems'
 import {
   ForgeError,
@@ -52,9 +52,14 @@ export class Forge {
   }
 
   private async plan(profile: Plan, day: Day) {
-    const solved = await this.store.solved()
-    const left = problemsLeft(new Set(solved.map((s) => s.slug)), profile.startRound ?? 1)
-    return { solved, left, pace: paceOf(left.length, profile.interviewOn, day) }
+    const startRound = profile.startRound ?? 1
+    const [solved, tasks] = await Promise.all([this.store.solved(), this.store.tasks(day)])
+    const slugs = new Set(solved.map((s) => s.slug))
+    const left = problemsLeft(slugs, startRound)
+    const doneToday = tasks.filter(
+      (t) => t.status === 'COMPLETED' && (problemAt(t.url)?.round ?? 0) >= startRound,
+    ).length
+    return { solved, slugs, left, pace: paceOf(left.length, profile.interviewOn, day, doneToday) }
   }
 
   /** Fixed ids mean that two tabs opening at the same moment cannot create a task twice. */
@@ -73,7 +78,7 @@ export class Forge {
     const has = (type: Task['type']) => saved.filter((t) => t.type === type)
     const added: Task[] = []
 
-    const problems = has('LEETCODE_DAILY')
+    const problems = has('LEETCODE_DAILY').filter((t) => problemAt(t.url))
     const free = left.filter((p) => !problems.some((t) => problemAt(t.url)?.slug === p.slug))
     for (let number = problems.length + 1; number <= perDay && free.length; number += 1)
       added.push(this.newProblem(owner, day, number, free.shift()!))
@@ -105,7 +110,7 @@ export class Forge {
     const { profile, day } = await this.today()
     if (profile.startRound === null) return { day, ready: false as const }
 
-    const { left, pace } = await this.plan(profile, day)
+    const { slugs, left, pace } = await this.plan(profile, day)
     await this.fillToday(profile.id, day, left, pace.perDay)
 
     const [tasks, days, accounts, { due }] = await Promise.all([
@@ -121,7 +126,12 @@ export class Forge {
       ready: true as const,
       pace,
       tasks: tasks
-        .filter((t) => t.type !== 'REVISION' || t.status !== 'PENDING' || due.length)
+        .filter((t) => {
+          if (t.status !== 'PENDING') return true
+          // The first version of the app had a daily LeetCode task without a problem in it.
+          if (t.type === 'LEETCODE_DAILY') return problemAt(t.url)
+          return t.type !== 'REVISION' || due.length
+        })
         .sort((a, b) => placeOf(a) - placeOf(b))
         .map((task) => {
           const problem = problemAt(task.url)
@@ -129,6 +139,7 @@ export class Forge {
             ...task,
             url: safeUrl(task.url),
             problem: problem ?? null,
+            reason: problem ? reasonFor(problem, slugs) : null,
             seenOnLeetCode: Boolean(problem && recent.includes(problem.slug)),
           }
         }),
@@ -165,7 +176,9 @@ export class Forge {
   async anotherProblem() {
     const { profile, day } = await this.today()
     const { left } = await this.plan(profile, day)
-    const today = (await this.store.tasks(day)).filter((t) => t.type === 'LEETCODE_DAILY')
+    const today = (await this.store.tasks(day)).filter((t) => problemAt(t.url))
+    // A double click asks twice. One open problem is enough.
+    if (today.some((t) => t.status === 'PENDING')) return
     const problem = left.find((p) => !today.some((t) => problemAt(t.url)?.slug === p.slug))
     if (!problem) throw new ForgeError(409, 'You have done every problem in your plan.')
     if (today.length >= MAX_PROBLEMS_A_DAY)
@@ -212,17 +225,28 @@ export class Forge {
   }
 
   /** For people who solved it before they came here. */
-  async alreadyKnow(id: string) {
+  async alreadyKnow(id: string, slug: string) {
     const { profile, day } = await this.today()
     const task = await this.todaysTask(id)
     const problem = problemAt(task.url)
-    if (!problem || task.status === 'COMPLETED') return
-    await this.store.saveSolved([{ slug: problem.slug, confident: true }])
+    // A double click asks twice, and the task already shows the next problem by then.
+    if (problem?.slug !== slug || task.status === 'COMPLETED') return
+    await this.store.saveSolved([{ slug, confident: true }])
     const { left } = await this.plan(profile, day)
     const today = await this.store.tasks(day)
     const next = left.find((p) => !today.some((t) => problemAt(t.url)?.slug === p.slug))
     if (next) await this.store.replaceTask(id, next.title, problemUrl(next.slug))
     else await this.store.moveTask(id, 'SKIPPED')
+  }
+
+  /** Takes alreadyKnow back. */
+  async doNotKnow(id: string, slug: string) {
+    const task = await this.todaysTask(id)
+    const problem = PROBLEMS.find((p) => p.slug === slug)
+    if (!problem || task.status === 'COMPLETED') return
+    await this.store.removeSolved(slug)
+    await this.store.replaceTask(id, problem.title, problemUrl(slug))
+    await this.store.moveTask(id, 'PENDING')
   }
 
   async cards() {
