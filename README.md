@@ -1,101 +1,75 @@
-# 🔥 Forge OS — The Daily Operating System for Software Engineers
+# Forge OS
 
-[![Live Web Application](https://img.shields.io/badge/Live%20App-forge--app--sps--exe.vercel.app-orange?style=for-the-badge&logo=vercel)](https://forge-app-sps-exe.vercel.app)
-[![Live API Service](https://img.shields.io/badge/API%20Service-forge--api.onrender.com-red?style=for-the-badge&logo=render)](https://forge-api.onrender.com)
-[![GitHub Repository](https://img.shields.io/badge/GitHub-sps--exe%2Fforge--os-blue?style=for-the-badge&logo=github)](https://github.com/sps-exe/forge-os)
-[![Build & Test CI](https://img.shields.io/badge/CI%2FCD-Passing-brightgreen?style=for-the-badge&logo=githubactions)](https://github.com/sps-exe/forge-os/actions)
-[![Security](https://img.shields.io/badge/Security-Hardened%20JWT%20%2B%20Headers-green?style=for-the-badge&logo=shield)](SECURITY.md)
+Tells you which coding problem to solve today, brings it back before you forget it, and fits the plan to your interview date.
 
-> **Forge OS** unifies competitive programming metrics, coding streak engines, spaced-repetition memory cards, weekly quests, and contest feeds into one daily habit-forming operating system for software engineers.
+**Try it: https://forge-app-sps-exe.vercel.app/try** (sample data, no account needed)
 
----
+![A forge with a fire and a half-finished blade, above today's task and the days left until the interview](docs/today.webp)
 
-## 🔗 Live Product Deployments
+*This is the sample that opens at the link above.*
 
-| Component | Production URL | Environment |
-|---|---|---|
-| 🌐 **Web Application** | [forge-app-sps-exe.vercel.app](https://forge-app-sps-exe.vercel.app) | Vercel Global Edge Network (Next.js 15 App Router) |
-| ⚡ **API Service** | [forge-api.onrender.com](https://forge-api.onrender.com) | Render Container Instances (NestJS 11 + PostgreSQL 16 + Redis 7) |
-| 📦 **GitHub Repository** | [github.com/sps-exe/forge-os](https://github.com/sps-exe/forge-os) | Source Code, CI Pipelines, & Product Blueprint |
+## Why
 
----
+People preparing for coding interviews lose time deciding what to practise, forget problems they already solved, and stop after a few busy days. This is one page to open each day that takes care of all three.
 
-## 🌟 What is Forge OS?
+## What it does
 
-Software engineers manage their practice across fragmented tools — LeetCode for problem solving, Codeforces for contest rating, GitHub for contribution streaks, custom note apps for revision, and calendar apps for contest schedules.
+- **Names today's problem.** The plan has 72 free LeetCode problems, six for each of 12 interview topics. You meet every topic early, then again with harder problems
+- **Fits your interview date.** It sets one to three problems a day, and says so when there is not enough time for all of them
+- **Turns the problems you finish here into cards.** A card comes back after 1, 3, 7, 14 and 30 days. If you forget it, it starts again from one day
+- **Shows your weak topics**, based on where you needed help or forgot a card
+- **Keeps your streak alive.** One task a day is enough, and one missed day a week is forgiven
+- **Lists the next LeetCode and Codeforces contests**, and puts them in your calendar
+- **Checks your last 20 solved LeetCode problems** if you add your username, and ticks off those in the plan. It also shows your Codeforces and GitHub numbers
+- **Shows its reasons.** You can see why this problem is next, how the pace and the finish date are worked out, and play through what remembering or forgetting does to a card
 
-**Forge OS** consolidates this entire workflow into a single, cohesive operating loop:
+The forge at the top is the progress bar: every finished task turns a piece of hot iron into blade, the fire grows with your streak, and each day you practise this week hangs a small blade on the wall.
 
-```text
- ┌────────────────────────────────────────────────────────────────────────┐
- │                              FORGE OS                                  │
- ├──────────────────┬──────────────────┬─────────────────┬────────────────┤
- │  PLATFORMS HUB   │   DAILY LOOP     │  MEMORY ENGINE  │   QUEST HUB    │
- │  • LeetCode      │   • Dynamic Tasks│  • Spaced Rep.  │   • 7-Day Goals│
- │  • Codeforces    │   • Weak Topics  │  • SuperMemo    │   • XP Bonuses │
- │  • GitHub        │   • XP Rewards   │  • Problem Cards│   • Badges     │
- └──────────────────┴──────────────────┴─────────────────┴────────────────┘
+## How it works
+
+All rules live in one class, `Forge`, which only knows a small `Store` interface. There are two stores: Postgres for accounts, and the browser for `/try`. Both go through the same input checks, so the version without an account runs the real app.
+
+| Path | Purpose |
+| --- | --- |
+| `packages/shared` | The plan, streaks, review steps, input checks and the browser store |
+| `packages/database` | The Prisma schema |
+| `apps/web` | The Next.js site, sign-in, the Postgres store, and one function for each coding site |
+
+Built with Next.js, React, TypeScript, Tailwind CSS, Prisma, PostgreSQL and Auth.js.
+
+## Run it locally
+
+Needs [Node.js](https://nodejs.org) 22 and [pnpm](https://pnpm.io).
+
+```bash
+git clone https://github.com/sps-exe/forge-os.git
+cd forge-os
+pnpm install
+pnpm dev
 ```
 
----
+Open http://localhost:3100. The version without an account works right away.
 
-## 🚀 Live Product Capabilities
+To use accounts, copy `.env.example` to `.env`, fill it in, and run `pnpm db:push` to create the tables.
 
-### 📊 1. Unified Multi-Platform Analytics Dashboard (`/dashboard`)
-- **LeetCode Integration**: Solved count breakdowns (Easy / Medium / Hard), contest rating progression, and submission snapshots.
-- **Codeforces Integration**: Live contest rating, max rating, global rank, and upcoming contest feeds.
-- **GitHub Contribution Calendar**: Visual contribution heatmaps, streak flame counters, and commit activity tracking.
+The build never changes the database. After an update that changes `packages/database/prisma/schema.prisma`, make a backup, look at the difference with `prisma migrate diff`, and run `pnpm db:push` once before the new version goes live. Until then, accounts show a message and the version without an account keeps working.
 
-### 🎯 2. Tailored Daily Operating Loop (`/tasks`)
-- **Stats-Driven Task Generation**: Daily tasks dynamically adapt to your connected platform statistics (e.g. Codeforces target rating +100, LeetCode difficulty tiers).
-- **Weak-Topic Insights**: `TopicRecommendationsCard` analyzes platform performance gaps and recommends focused learning areas (Binary Search, Dynamic Programming, System Design).
-- **XP & Streak Engine**: Earn XP on first completion with duplicate-XP protection, streak milestone notifications (3, 7, 14, 30 days), and 14-day momentum summaries.
+| Variable | What it is |
+| --- | --- |
+| `DATABASE_URL` | A PostgreSQL database |
+| `AUTH_SECRET` | A long random text that signs the login cookie |
+| `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | A GitHub OAuth app, to sign in with GitHub |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | A Google OAuth client, to sign in with Google |
 
-### 🧠 3. Spaced-Repetition Learning Memory (`/revision`)
-- **Leitner / SuperMemo Algorithm**: Practice cards automatically schedule review intervals (`1d → 3d → 7d → 14d → 30d`) to optimize long-term memory retention.
-- **Interactive Revision Cards**: Save key problem patterns, interview traps, and code solutions. Reviewing due cards awards **+10 XP**.
+One sign-in provider is enough. Its callback address is `/api/auth/callback/github` or `/api/auth/callback/google` on your site.
 
-### 🏆 4. Weekly Quests & Gamification (`/quests`)
-- **7-Day Quest Cycles**: Auto-evaluates weekly targets (*Task Crusher*, *XP Surge*, *Rhythm Master*, *Multi-Platform*) with bonus XP payouts.
-- **Persisted Achievements (`/achievements`)**: Unlock 10 computed badges with persisted timestamp records (`UserAchievement`) and topbar notifications.
+## Tests
 
-### 🌐 5. Open-Source Discovery Engine (`/open-source`)
-- **Good First Issues**: Discover curated beginner-friendly open-source contributions matched to your tech stack.
-- **Ecosystem Filters**: Filter issues by language (`TypeScript`, `Python`, `Go`, `Rust`) with repository star ratings ⭐ and direct issue links.
+`pnpm test` runs the unit tests. The same set of cases runs against both stores. The Postgres half needs `TEST_DATABASE_URL`, and is skipped without it. The checks run on every pull request.
 
-### 📅 6. Contest Hub & Calendar Export (`/contests`)
-- **Upcoming Rounds**: Live feed of upcoming LeetCode and Codeforces contests.
-- **One-Click Calendar Sync**: Export contests directly to **Google Calendar** or download standard **.ics (iCal)** calendar files.
+## Limits
 
----
-
-## 🛡️ Enterprise Security & Architecture
-
-Forge OS is engineered with modern application security standards:
-
-- **Auth.js + JWT Bridge**: Next.js auth session issues a signed HS256 JWT (via `AUTH_SECRET`) verified on every API request by NestJS `JwtAuthGuard`.
-- **Zero Exposed Secrets**: Sensitive tokens and keys are strictly scoped via environment variables and excluded from source control.
-- **HTTP Header Hardening**: Configured with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security` (HSTS), and `Referrer-Policy`.
-- **Validation & Throttling**: API routes pass through `ZodValidationPipe` schema validation and `@nestjs/throttler` rate limiting.
-
----
-
-## ⚡ Technology Stack
-
-```text
-┌─────────────────┬──────────────────────────────────────────────────────────┐
-│ Layer           │ Technology                                               │
-├─────────────────┼──────────────────────────────────────────────────────────┤
-│ Frontend App    │ Next.js 15 (App Router), React 19, TypeScript, Tailwind  │
-│ Backend API     │ NestJS 11, Prisma 6 ORM, Redis (cache-manager)           │
-│ Database        │ PostgreSQL 16 (Neon Serverless)                          │
-│ State & Query   │ TanStack React Query v5, Zustand, Auth.js v5             │
-│ CI / CD         │ GitHub Actions (Postgres 16 + Redis 7 integration tests) │
-└─────────────────┴──────────────────────────────────────────────────────────┘
-```
-
----
-
-## 📄 License & Terms
-
-Copyright © 2026 **Forge OS Inc.** — Built for software engineers worldwide.
+- LeetCode only shows the last 20 solved problems, so older ones are not noticed. Use "I know this one" for those.
+- The LeetCode and GitHub numbers are read the way their own public pages do it. If a site changes that, its numbers stop until the code is updated. The plan and the cards keep working.
+- Without an account, everything is saved in one browser and is lost if you clear its data.
+- There are no reminders by email or phone.

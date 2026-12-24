@@ -1,15 +1,10 @@
 import { PrismaClient } from '@prisma/client'
 
-// Prevent hot-reload from exhausting the connection pool in dev.
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
+// Next.js reloads modules in development, so the client is kept on globalThis to reuse connections.
+const cached = globalThis as unknown as { prisma?: PrismaClient }
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
-  })
+export const prisma = cached.prisma ?? new PrismaClient({ log: ['error'] })
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
+if (process.env.NODE_ENV !== 'production') cached.prisma = prisma
 
 export * from '@prisma/client'
-export default prisma

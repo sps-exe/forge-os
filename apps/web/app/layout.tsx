@@ -1,30 +1,33 @@
-import type { Metadata } from 'next'
-import { Inter, JetBrains_Mono } from 'next/font/google'
-import { Providers } from './providers'
-import '@forge/ui/styles.css'
+import type { Metadata, Viewport } from 'next'
+import { Alfa_Slab_One, Atkinson_Hyperlegible } from 'next/font/google'
+import { Providers } from '@/components/providers'
+import './globals.css'
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' })
-const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' })
+const poster = Alfa_Slab_One({ weight: '400', subsets: ['latin'], variable: '--font-poster' })
+const body = Atkinson_Hyperlegible({
+  weight: ['400', '700'],
+  subsets: ['latin'],
+  variable: '--font-body',
+})
+
+const title = 'Forge OS: coding interview practice, one day at a time'
+const description =
+  'Tells you which problem to solve today, brings back the ones you would forget, and fits it all in before your interview.'
 
 export const metadata: Metadata = {
-  title: {
-    default: 'Forge — The Daily OS for Developers',
-    template: '%s · Forge',
-  },
-  description:
-    'One dashboard for LeetCode, Codeforces, GitHub, contests, streaks and AI coaching. Build better developer habits, every single day.',
-  keywords: ['leetcode', 'codeforces', 'github', 'developer productivity', 'coding streak'],
-  openGraph: {
-    title: 'Forge — The Daily OS for Developers',
-    description: 'Never miss a daily problem, contest, or GitHub contribution again.',
-    type: 'website',
-  },
+  metadataBase: new URL('https://forge-app-sps-exe.vercel.app'),
+  title: { default: title, template: '%s | Forge OS' },
+  description,
+  openGraph: { title, description, type: 'website' },
+  twitter: { card: 'summary_large_image' },
 }
+
+export const viewport: Viewport = { themeColor: '#23161a' }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body className={`${inter.variable} ${mono.variable} font-sans`}>
+    <html lang="en">
+      <body className={`${poster.variable} ${body.variable}`}>
         <Providers>{children}</Providers>
       </body>
     </html>

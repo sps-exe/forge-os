@@ -1,7 +1,3 @@
-// Forge — Phase 1 schema
-// Auth.js adapter models + profiles + coding platform accounts/stats
-// + task/xp tables (schema-only in Phase 1, UI arrives in Phase 2).
-
 generator client {
   provider      = "prisma-client-js"
   binaryTargets = ["native", "linux-arm64-openssl-3.0.x"]
@@ -34,6 +30,7 @@ model User {
   notifications    Notification[]
   userQuests       UserQuest[]
   revisionItems    RevisionItem[]
+  solvedProblems   SolvedProblem[]
 
   @@map("users")
 }
@@ -83,11 +80,16 @@ model VerificationToken {
 // ─── Profile ─────────────────────────────────────────────────
 
 model Profile {
-  id          String  @id @default(cuid())
-  userId      String  @unique
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  timezone    String    @default("UTC")
+  interviewOn DateTime? @db.Date
+  /// 1 to 3. Empty until the person has set up their plan.
+  startRound  Int?
+
+  /// No longer used
   displayName String?
   bio         String? @db.VarChar(280)
-  timezone    String  @default("UTC")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -127,7 +129,6 @@ model PlatformStats {
   rank            String?
   solvedCount     Int?
   streak          Int?
-  /// Provider-specific extras: difficulty breakdown, calendars, languages…
   details         Json     @default("{}")
   capturedAt      DateTime @default(now())
 
@@ -138,7 +139,7 @@ model PlatformStats {
   @@map("platform_stats")
 }
 
-// ─── Tasks & XP (schema-only in Phase 1) ─────────────────────
+// ─── Daily tasks ─────────────────────────────────────────────
 
 enum TaskType {
   LEETCODE_DAILY
@@ -169,10 +170,48 @@ model DailyTask {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, type, date])
   @@index([userId, date])
   @@map("daily_tasks")
 }
+
+// ─── Revision & Spaced Repetition ─────────────────────────────
+
+model RevisionItem {
+  id           String   @id @default(cuid())
+  userId       String
+  title        String
+  topic        String
+  difficulty   String   @default("Medium")
+  notes        String?
+  solutionUrl  String?
+  nextReviewAt DateTime @default(now())
+  intervalDays Int      @default(1)
+  reviewCount  Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, nextReviewAt])
+  @@map("revision_items")
+}
+
+/// A problem from the study plan that this person has solved.
+model SolvedProblem {
+  id        String   @id @default(cuid())
+  userId    String
+  slug      String
+  confident Boolean
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, slug])
+  @@map("solved_problems")
+}
+
+// ─── No longer used ──────────────────────────────────────────
+// Kept so that updating an existing database never deletes anything.
 
 model TaskHistory {
   id          String     @id @default(cuid())
@@ -201,8 +240,6 @@ model XpEvent {
   @@map("xp_events")
 }
 
-// ─── Achievement unlocks ──────────────────────────────────────
-
 model UserAchievement {
   id            String   @id @default(cuid())
   userId        String
@@ -215,8 +252,6 @@ model UserAchievement {
   @@index([userId])
   @@map("user_achievements")
 }
-
-// ─── Notifications ────────────────────────────────────────────
 
 enum NotificationType {
   ACHIEVEMENT_UNLOCKED
@@ -241,8 +276,6 @@ model Notification {
   @@map("notifications")
 }
 
-// ─── Weekly Quests ─────────────────────────────────────────────
-
 model UserQuest {
   id          String   @id @default(cuid())
   userId      String
@@ -256,26 +289,4 @@ model UserQuest {
   @@unique([userId, questId, weekKey])
   @@index([userId, weekKey])
   @@map("user_quests")
-}
-
-// ─── Revision & Spaced Repetition ─────────────────────────────
-
-model RevisionItem {
-  id           String   @id @default(cuid())
-  userId       String
-  title        String
-  topic        String
-  difficulty   String   @default("Medium")
-  notes        String?
-  solutionUrl  String?
-  nextReviewAt DateTime @default(now())
-  intervalDays Int      @default(1)
-  reviewCount  Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, nextReviewAt])
-  @@map("revision_items")
 }

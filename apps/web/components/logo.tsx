@@ -1,17 +1,10 @@
 import Link from 'next/link'
-import { Flame } from 'lucide-react'
-import { cn } from '@forge/ui'
 
-export function Logo({ className }: { className?: string }) {
-  return (
-    <Link
-      href="/"
-      className={cn('flex items-center gap-2 font-semibold tracking-tight', className)}
-    >
-      <span className="flex size-7 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-amber-600">
-        <Flame className="size-4 text-white" />
-      </span>
-      Forge
-    </Link>
-  )
-}
+export const Logo = ({ href = '/' }: { href?: string }) => (
+  <Link href={href} className="font-poster flex min-h-11 items-center gap-2 text-xl">
+    <svg viewBox="4 9 24 15" className="h-5" aria-hidden>
+      <path fill="currentColor" d="M4 9h24v5h-4c-3 1-4 3-3 5h3v5H9v-5h3c1-3-1-4-3-5-3 0-4-2-5-5z" />
+    </svg>
+    Forge OS
+  </Link>
+)
