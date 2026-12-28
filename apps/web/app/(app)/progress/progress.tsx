@@ -103,13 +103,59 @@ function Calendar({ days, today }: { days: DayCount[]; today: Day }) {
         })}
       </div>
       <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1" aria-hidden>
-        {['Nothing', '1 done', '2', '3 or more'].map((label, i) => (
+        {['Nothing', '1 done', '2 done', '3 or more'].map((label, i) => (
           <span key={label} className="flex items-center gap-1.5">
             <span className={`size-4 rounded-sm ${HEAT[i]}`} /> {label}
           </span>
         ))}
       </p>
     </>
+  )
+}
+
+const MARK: Record<string, string> = { COMPLETED: 'done', SKIPPED: 'skipped', PENDING: 'not done' }
+
+function History({ history }: { history: Data['history'] }) {
+  return (
+    <section className="tile">
+      <h2 className="text-4xl">Recent history</h2>
+      {history.length ? (
+        <ul className="rows mt-2">
+          {history.map((day) => (
+            <li key={day.day} className="!py-0">
+              <details>
+                <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 py-3 leading-snug">
+                  <b className="min-w-0 flex-1">
+                    {dateOf(day.day, { weekday: 'long', day: 'numeric', month: 'short' })}
+                  </b>
+                  <span>
+                    {day.done} of {day.total} done
+                  </span>
+                  <span className="flex gap-1" aria-hidden>
+                    {day.tasks.map((t) => (
+                      <span
+                        key={t.id}
+                        className={`border-ink h-5 w-3 rounded border-2 ${t.status === 'COMPLETED' ? 'bg-ink' : ''}`}
+                      />
+                    ))}
+                  </span>
+                </summary>
+                <ul className="space-y-1 pb-3 leading-snug">
+                  {day.tasks.map((task) => (
+                    <li key={task.id} className="flex justify-between gap-3">
+                      <span className="min-w-0 break-words">{task.title}</span>
+                      <span className="shrink-0 font-bold">{MARK[task.status]}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2">Nothing yet. Tomorrow, today shows up here.</p>
+      )}
+    </section>
   )
 }
 
@@ -248,7 +294,7 @@ export function Progress() {
   return (
     <div className="wrap pt-8">
       <Loaded query={query}>
-        {({ day, days, streak, topics, pace }) => {
+        {({ day, days, history, streak, topics, pace }) => {
           const all = topics.flatMap((t) => t.problems)
           const solved = all.filter((p) => p.state !== 'new').length
           return (
@@ -290,10 +336,11 @@ export function Progress() {
                       {pace.daysLeft === 0
                         ? 'Your interview is today. Good luck!'
                         : pace.left > 0
-                        ? `You finish the plan on ${dateOf(pace.finishOn, { day: 'numeric', month: 'long', year: 'numeric' })} at ${plural(pace.perDay, 'problem')} a day.`
-                        : 'You finished your whole plan.'}
+                          ? `You finish the plan on ${dateOf(pace.finishOn, { day: 'numeric', month: 'long', year: 'numeric' })} at ${plural(pace.perDay, 'problem')} a day.`
+                          : 'You finished your whole plan.'}
                     </p>
                   </section>
+                  <History history={history} />
                   <section className="tile">
                     <h2 className="mb-3 text-4xl">Your coding sites</h2>
                     {accounts && accounts.length > 0 && (

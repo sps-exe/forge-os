@@ -128,8 +128,8 @@ export const isOldSample = ({ profile, tasks, touched }: MemoryState, now: Date)
   tasks[0]?.day !== addDays(dayIn(profile.timezone, now), -HISTORY.length)
 
 const isText = (...values: unknown[]) => values.every((v) => typeof v === 'string')
-const isList = (list: unknown, fits: (item: any) => boolean) =>
-  Array.isArray(list) && list.every((item) => item && typeof item === 'object' && fits(item))
+const isList = <T>(list: unknown, fits: (item: T) => boolean) =>
+  Array.isArray(list) && list.every((item) => item && typeof item === 'object' && fits(item as T))
 
 /** Saved or imported data, or null if the app could not work with it. */
 export function readState(raw: string): MemoryState | null {
@@ -142,16 +142,19 @@ export function readState(raw: string): MemoryState | null {
       isTimezone(timezone) &&
       (interviewOn === null || isDay(interviewOn)) &&
       [null, 1, 2, 3].includes(startRound) &&
-      isList(state.tasks, (t) => isText(t.id, t.title, t.type, t.status) && isDay(t.day)) &&
-      isList(state.solved, (s) => isText(s.slug)) &&
-      isList(
+      isList<MemoryState['tasks'][number]>(
+        state.tasks,
+        (t) => isText(t.id, t.title, t.type, t.status) && isDay(t.day),
+      ) &&
+      isList<MemoryState['solved'][number]>(state.solved, (s) => isText(s.slug)) &&
+      isList<MemoryState['cards'][number]>(
         state.cards,
         (c) =>
           isText(c.id, c.title, c.topic, c.difficulty) &&
           !Number.isNaN(Date.parse(c.nextReviewAt)) &&
           c.intervalDays > 0,
       ) &&
-      isList(
+      isList<MemoryState['accounts'][number]>(
         state.accounts,
         (a) => isText(a.platform, a.handle) && (a.stats === null || Boolean(a.stats?.details)),
       )

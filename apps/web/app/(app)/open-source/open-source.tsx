@@ -23,13 +23,13 @@ function Row({ issue, i }: { issue: Issue; i: number }) {
           {issue.stars !== null && (
             <span className="flex items-center gap-1">
               <Star className="size-4 fill-current" aria-hidden />
-              {issue.stars.toLocaleString()}
+              {issue.stars.toLocaleString('en-US')}
               <span className="sr-only"> stars</span>
             </span>
           )}
         </span>
         <span className="mt-2 break-words text-xl font-bold leading-snug underline-offset-4 group-hover:underline">
-          {issue.title}
+          {issue.title.replaceAll('`', '')}
         </span>
         <span className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-4">
           {issue.labels.map((label) => (

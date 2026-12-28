@@ -9,6 +9,7 @@ import { FollowACard } from '@/components/follow-a-card'
 import { HeatBar } from '@/components/heat'
 import { Loaded } from '@/components/loaded'
 import { useCards, useSend } from '@/lib/api'
+import { useDraft } from '@/lib/draft'
 import { show, useKeepFocus } from '@/lib/focus'
 import { dateOf, plural } from '@/lib/format'
 import { ReviewTrack } from './review-track'
@@ -21,6 +22,23 @@ interface Answered {
   card: Card
   remembered: boolean
   intervalDays: number
+}
+
+function RemoveCard({ card }: { card: Card }) {
+  const remove = useSend<{ id: string }>('DELETE', 'cards')
+  return (
+    <button
+      className="link shrink-0"
+      aria-label={`Remove ${card.title}`}
+      disabled={remove.isPending}
+      onClick={() => {
+        if (confirm(`Remove the card "${card.title}"? This cannot be undone.`))
+          remove.mutate({ id: card.id })
+      }}
+    >
+      Remove this card
+    </button>
+  )
 }
 
 function Review({
@@ -90,6 +108,9 @@ function Review({
               No, show it tomorrow
             </button>
           </div>
+          <div className="mt-2">
+            <RemoveCard card={card} />
+          </div>
         </div>
       </div>
     </div>
@@ -151,17 +172,28 @@ function Result({
   )
 }
 
+const DRAFT = 'forge-new-card'
+
 function NewCard({ onDone }: { onDone: () => void }) {
   const add = useSend<Record<string, FormDataEntryValue>>('POST', 'cards')
+  const [draft, keep] = useDraft(DRAFT)
+  const typed: Record<string, string> = draft ? JSON.parse(draft) : {}
+  const done = () => {
+    keep('')
+    onDone()
+  }
   return (
     <form
       className="max-w-2xl space-y-4"
+      onInput={(event) =>
+        keep(JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))))
+      }
       onSubmit={(event) => {
         event.preventDefault()
         add.mutate(Object.fromEntries(new FormData(event.currentTarget)), {
           onSuccess: () => {
             toast('Card saved. It comes back tomorrow.')
-            onDone()
+            done()
           },
         })
       }}
@@ -171,6 +203,7 @@ function NewCard({ onDone }: { onDone: () => void }) {
         <span className="label">Name</span>
         <input
           name="title"
+          defaultValue={typed.title}
           className="field"
           maxLength={120}
           placeholder="How a hash map works"
@@ -181,11 +214,18 @@ function NewCard({ onDone }: { onDone: () => void }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="label">Topic</span>
-          <input name="topic" className="field" maxLength={64} placeholder="Hash maps" required />
+          <input
+            name="topic"
+            defaultValue={typed.topic}
+            className="field"
+            maxLength={64}
+            placeholder="Hash maps"
+            required
+          />
         </label>
         <label className="block">
           <span className="label">How hard is it?</span>
-          <select name="difficulty" className="field" defaultValue="Medium">
+          <select name="difficulty" className="field" defaultValue={typed.difficulty || 'Medium'}>
             <option>Easy</option>
             <option>Medium</option>
             <option>Hard</option>
@@ -194,12 +234,19 @@ function NewCard({ onDone }: { onDone: () => void }) {
       </div>
       <label className="block">
         <span className="label">What you want to remember</span>
-        <textarea name="notes" className="field" rows={4} maxLength={1000} />
+        <textarea
+          name="notes"
+          defaultValue={typed.notes}
+          className="field"
+          rows={4}
+          maxLength={1000}
+        />
       </label>
       <label className="block">
         <span className="label">Link, if there is one</span>
         <input
           name="solutionUrl"
+          defaultValue={typed.solutionUrl}
           type="url"
           className="field"
           maxLength={500}
@@ -210,7 +257,7 @@ function NewCard({ onDone }: { onDone: () => void }) {
         <button className="button-red" disabled={add.isPending}>
           Save card
         </button>
-        <button type="button" className="button-line" onClick={onDone}>
+        <button type="button" className="button-line" onClick={done}>
           Cancel
         </button>
       </div>
@@ -219,7 +266,6 @@ function NewCard({ onDone }: { onDone: () => void }) {
 }
 
 function Later({ cards, today }: { cards: Card[]; today: Day }) {
-  const remove = useSend<{ id: string }>('DELETE', 'cards')
   const [all, setAll] = useState(false)
   const list = useKeepFocus<HTMLUListElement>(`${cards.length} ${all}`)
   return (
@@ -236,18 +282,19 @@ function Later({ cards, today }: { cards: Card[]; today: Day }) {
               <p>
                 Comes back {inDays(daysBetween(today, card.dueDay))}, on {dateOf(card.dueDay)}
               </p>
+              {(card.notes || card.solutionUrl) && (
+                <details>
+                  <summary className="link cursor-pointer">Read the card</summary>
+                  <p className="whitespace-pre-wrap break-words">{card.notes}</p>
+                  {card.solutionUrl && (
+                    <a href={card.solutionUrl} target="_blank" rel="noreferrer" className="link">
+                      Open the problem <ArrowUpRight className="size-5" aria-hidden />
+                    </a>
+                  )}
+                </details>
+              )}
             </div>
-            <button
-              className="link shrink-0"
-              aria-label={`Remove ${card.title}`}
-              disabled={remove.isPending}
-              onClick={() => {
-                if (confirm(`Remove the card "${card.title}"? This cannot be undone.`))
-                  remove.mutate({ id: card.id })
-              }}
-            >
-              Remove
-            </button>
+            <RemoveCard card={card} />
           </li>
         ))}
       </ul>
@@ -263,6 +310,11 @@ function Later({ cards, today }: { cards: Card[]; today: Day }) {
 export function Cards() {
   const query = useCards()
   const [adding, setAdding] = useState(false)
+  // A half-written card opens its form again.
+  const [draft] = useDraft(DRAFT)
+  useEffect(() => {
+    if (draft) setAdding(true)
+  }, [draft])
   const [answered, setAnswered] = useState<Answered | null>(null)
   const opener = useKeepFocus<HTMLButtonElement>(adding)
   const box = useKeepFocus<HTMLDivElement>(`${answered?.card.id} ${query.data?.due[0]?.id}`)

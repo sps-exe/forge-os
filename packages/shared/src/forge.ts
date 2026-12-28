@@ -392,10 +392,7 @@ export class Forge {
     if (!recent.length) return
     const { day } = await this.today()
     const [solved, tasks] = await Promise.all([this.store.solved(), this.store.tasks(day)])
-    const known = new Set([
-      ...solved.map((s) => s.slug),
-      ...tasks.map((t) => problemOf(t)?.slug),
-    ])
+    const known = new Set([...solved.map((s) => s.slug), ...tasks.map((t) => problemOf(t)?.slug)])
     const found = PROBLEMS.filter((p) => recent.includes(p.slug) && !known.has(p.slug))
     if (found.length)
       await this.store.saveSolved(found.map((p) => ({ slug: p.slug, confident: true })))
@@ -450,8 +447,7 @@ export class Forge {
 }
 
 /** Only the plan's own tasks are problems. A task someone typed stays theirs, whatever it links to. */
-const problemOf = (task: Task) =>
-  task.type === 'LEETCODE_DAILY' ? problemAt(task.url) : undefined
+const problemOf = (task: Task) => (task.type === 'LEETCODE_DAILY' ? problemAt(task.url) : undefined)
 
 /** After a move to a time zone further west, work can be dated after today. It still counts. */
 const latestDay = (days: DayCount[], today: Day) =>

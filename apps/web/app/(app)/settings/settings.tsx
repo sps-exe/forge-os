@@ -7,7 +7,7 @@ import { leave } from '@/app/actions'
 import { Loaded } from '@/components/loaded'
 import { PlanForm } from '@/components/plan-form'
 import { useAccounts, useMe, useProgress, useRefresh, useSend } from '@/lib/api'
-import { showSample } from '@/lib/trial-store'
+import { exportState, importState, showSample } from '@/lib/trial-store'
 
 const ADDRESS: Record<Platform, string> = {
   LEETCODE: 'leetcode.com/u/',
@@ -118,6 +118,48 @@ function Person({ name, goal }: { name: string | null; goal: string | null }) {
   )
 }
 
+function saveCopy() {
+  const url = URL.createObjectURL(new Blob([exportState()], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'forge-os.json'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+/** Browser data goes away with the site data, so it can be kept in a file and loaded again. */
+function Copy() {
+  const refresh = useRefresh()
+  return (
+    <div className="mt-4">
+      <p>Keep a copy, or move it to another device.</p>
+      <div className="mt-2 flex flex-wrap gap-3">
+        <button className="button-line" onClick={saveCopy}>
+          Download a copy
+        </button>
+        <label className="button-line cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px]">
+          Load a copy
+          <input
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={async (event) => {
+              const input = event.currentTarget
+              const file = input.files?.[0]
+              input.value = ''
+              if (!file || !confirm('Replace what is in this browser with the copy?')) return
+              if (!importState(await file.text()))
+                return void toast.error('This file is not a Forge OS copy.')
+              void refresh()
+              toast('Copy loaded.')
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  )
+}
+
 function Data({ kind, email }: { kind: string; email: string | null }) {
   const removeAll = useSend<void>('DELETE', 'me')
   const refresh = useRefresh()
@@ -169,6 +211,7 @@ function Data({ kind, email }: { kind: string; email: string | null }) {
           {account ? 'Delete my account' : 'Delete everything'}
         </button>
       </div>
+      {!account && <Copy />}
     </section>
   )
 }

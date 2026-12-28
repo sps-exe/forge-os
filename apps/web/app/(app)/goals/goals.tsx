@@ -79,7 +79,7 @@ function Badge({ goal, i }: { goal: Goal; i: number }) {
         {goal.done
           ? goal.on
             ? `Won on ${dateOf(goal.on)}`
-            : 'Won'
+            : 'Won on a coding site'
           : `${goal.value.toLocaleString()} of ${goal.target.toLocaleString()}`}
       </span>
     </li>
