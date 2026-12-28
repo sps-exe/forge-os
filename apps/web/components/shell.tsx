@@ -6,36 +6,41 @@ import { useEffect } from 'react'
 import { Menu, Search, Settings } from 'lucide-react'
 import { useGoals, useMe, useRefresh, useSend } from '@/lib/api'
 import { PAGES, SETTINGS } from '@/lib/pages'
-import { startEmpty } from '@/lib/trial-store'
+import { isTouched, startEmpty } from '@/lib/trial-store'
 import { Bell } from './bell'
 import { Finder, useFinder } from './finder'
 import { Logo } from './logo'
+import { Offline } from './offline'
 
 function TrialBar({ kind }: { kind?: string }) {
   const refresh = useRefresh()
   const sample = kind === 'sample'
   return (
     <div className="on-light bg-chalk text-ink">
-      <div className="wrap flex flex-wrap items-center gap-x-5 leading-snug">
-        <p className="py-2">
+      <div className="wrap flex flex-wrap items-center justify-between gap-x-4 leading-snug">
+        <p>
           {sample ? (
             <>
-              <b>This is sample data.</b> Press anything.{' '}
-              <span className="hidden sm:inline">It starts fresh every day.</span>
+              <b>Sample data.</b> <span className="hidden sm:inline">Press anything.</span>
             </>
           ) : (
             <>
-              <b>Saved in this browser only.</b>{' '}
+              <b>Saved here only.</b>{' '}
               <span className="hidden sm:inline">It does not move to an account.</span>
             </>
           )}
         </p>
-        <span className="flex flex-wrap gap-x-5 sm:ml-auto">
+        <span className="flex gap-x-5">
           {sample && (
             <Link
               href="/today"
               className="link"
-              onClick={() => {
+              onClick={(event) => {
+                if (
+                  isTouched() &&
+                  !confirm('Start your own plan? What you changed in the sample will be lost.')
+                )
+                  return event.preventDefault()
                 startEmpty()
                 void refresh()
               }}
@@ -60,9 +65,12 @@ function Points() {
     <Link
       href="/goals"
       aria-label={`Level ${data.level}, ${data.xp} points`}
-      className="bg-blue hover:bg-deep relative flex min-h-11 items-center gap-2 overflow-hidden rounded-xl px-3 font-bold leading-none"
+      className="bg-blue hover:bg-deep relative flex min-h-11 items-center gap-2 overflow-hidden whitespace-nowrap rounded-xl px-3 pb-2 font-bold leading-none"
     >
-      <span aria-hidden className="bg-ink border-blue absolute inset-x-0 bottom-0 h-2 border-b-2">
+      <span
+        aria-hidden
+        className="bg-ink absolute inset-x-2 bottom-1 h-1.5 overflow-hidden rounded-full"
+      >
         <span
           className="fill bg-straw block h-full"
           style={{ '--part': data.have / data.need } as React.CSSProperties}
@@ -90,7 +98,7 @@ export function Shell({ trial, children }: { trial: boolean; children: React.Rea
   }, [guess, savePlan])
 
   return (
-    <div className="flex min-h-screen flex-col pb-[4.5rem] lg:pb-0">
+    <div className="flex min-h-screen flex-col pb-[4.5rem] xl:pb-0">
       <a
         href="#main"
         className="button-straw sr-only !absolute left-4 top-3 z-50 focus:not-sr-only focus:px-5 focus:py-3"
@@ -100,7 +108,7 @@ export function Shell({ trial, children }: { trial: boolean; children: React.Rea
       <header className="bg-ink text-chalk on-dark relative z-30">
         <div className="mx-auto flex h-[4.25rem] w-full max-w-7xl items-center px-4 sm:px-8">
           <Logo href="/today" />
-          <nav aria-label="Pages" className="ml-6 hidden self-end lg:flex">
+          <nav aria-label="Pages" className="ml-6 hidden self-end xl:flex">
             {PAGES.map((p) => (
               <Link
                 key={p.href}
@@ -118,7 +126,7 @@ export function Shell({ trial, children }: { trial: boolean; children: React.Rea
               onClick={open}
               aria-label="Find a page (Ctrl+K)"
               title="Find a page (Ctrl+K)"
-              className="hover:bg-blue hidden size-11 place-items-center rounded-xl lg:grid"
+              className="hover:bg-blue hidden size-11 place-items-center rounded-xl xl:grid"
             >
               <Search className="size-6" aria-hidden />
             </button>
@@ -135,12 +143,13 @@ export function Shell({ trial, children }: { trial: boolean; children: React.Rea
         </div>
       </header>
       <main id="main" className={`flex-1 ${page?.color ?? 'bg-chalk text-ink'}`}>
+        <Offline />
         {trial && <TrialBar kind={me?.kind} />}
         <div className="pb-16">{children}</div>
       </main>
       <nav
         aria-label="Pages"
-        className="bg-ink text-chalk on-dark fixed inset-x-0 bottom-0 z-40 grid h-[4.5rem] grid-cols-5 gap-1 p-1.5 lg:hidden"
+        className="bg-ink text-chalk on-dark fixed inset-x-0 bottom-0 z-40 grid h-[4.5rem] grid-cols-5 gap-1 p-1.5 xl:hidden"
       >
         {PAGES.slice(0, 4).map((p) => (
           <Link

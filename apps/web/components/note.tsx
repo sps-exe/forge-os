@@ -9,9 +9,9 @@ export interface Told {
 
 export function Note({ told, onClose }: { told: Told | null; onClose?: () => void }) {
   return (
-    <div aria-live="polite">
+    <div aria-live="polite" className="min-w-0">
       {told && (
-        <div key={told.what} className="rise tile relative !p-0">
+        <div key={told.what} className="rise tile relative !p-4 sm:!p-5">
           {onClose && (
             <button
               onClick={onClose}
@@ -21,23 +21,20 @@ export function Note({ told, onClose }: { told: Told | null; onClose?: () => voi
               <X className="size-5" aria-hidden />
             </button>
           )}
-          <dl className="grid md:grid-cols-[1.25fr_1fr_1fr]">
-            {(
-              [
-                ['What just happened', told.what],
-                ['Why', told.why],
-                ['Without this', told.without],
-              ] as const
-            ).map(([name, text], i) => (
-              <div
-                key={name}
-                className={`border-ink p-4 sm:p-5 ${i ? 'border-t-[3px] md:border-l-[3px] md:border-t-0' : 'pr-14 md:pr-5'}`}
-              >
-                <dt className="font-poster text-xl font-black leading-none">{name}</dt>
-                <dd className="mt-1.5 leading-snug">{text}</dd>
+          <p className="min-w-0 break-words pr-10 text-lg font-bold leading-snug">{told.what}</p>
+          <details>
+            <summary className="link cursor-pointer">Why?</summary>
+            <dl className="grid gap-3 leading-snug sm:grid-cols-2">
+              <div className="min-w-0 break-words">
+                <dt className="font-poster text-xl font-black">Why</dt>
+                <dd>{told.why}</dd>
               </div>
-            ))}
-          </dl>
+              <div className="min-w-0 break-words">
+                <dt className="font-poster text-xl font-black">Without this</dt>
+                <dd>{told.without}</dd>
+              </div>
+            </dl>
+          </details>
         </div>
       )}
     </div>

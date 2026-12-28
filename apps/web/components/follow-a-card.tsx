@@ -45,7 +45,7 @@ export function FollowACard() {
 
   return (
     <div>
-      <div className="flex h-44 items-end gap-[3px] sm:h-56 sm:gap-1.5" aria-hidden>
+      <div className="flex h-44 items-end gap-px sm:h-56 sm:gap-1.5" aria-hidden>
         {shown.map(({ day, heat, look }) => (
           <span
             key={day}

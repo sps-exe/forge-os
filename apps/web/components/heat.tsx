@@ -1,5 +1,8 @@
 import { heatColor } from '@/lib/colors'
 
+/** The palest heat cannot be seen on a light card, so the bar starts one step darker. */
+const onLight = (heat: number) => heatColor(Math.min(heat, 0.74))
+
 /** Five blocks that cool from left to right: full means just reviewed, blue means it comes back. */
 export function HeatBar({ heat, label }: { heat: number; label: string }) {
   const lit = heat <= 0 ? 0 : Math.max(1, Math.round(heat * 5))
@@ -12,7 +15,7 @@ export function HeatBar({ heat, label }: { heat: number; label: string }) {
           style={
             {
               '--i': i * 3,
-              background: i < lit ? heatColor(heat) : lit ? 'transparent' : heatColor(0),
+              background: i < lit ? onLight(heat) : lit ? 'transparent' : heatColor(0),
             } as React.CSSProperties
           }
         />

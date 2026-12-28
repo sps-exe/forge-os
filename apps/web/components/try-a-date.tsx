@@ -32,7 +32,7 @@ export function TryADate() {
           />
         </label>
         <p className="mt-5 text-xl leading-snug" aria-live="polite">
-          <span className="font-poster block text-6xl font-black leading-none">
+          <span className="font-poster block pb-2 text-6xl font-black leading-[1.05]">
             {plural(perDay, 'problem')} a day
           </span>
           {fits < left

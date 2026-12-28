@@ -57,6 +57,7 @@ export function TryADay({ children }: { children: React.ReactNode }) {
             chain={WEEK}
             anvilAt={0.755}
             chainFrom={0.51}
+            days={WEEK.length}
             className="h-full"
             label={label}
           />
@@ -69,6 +70,7 @@ export function TryADay({ children }: { children: React.ReactNode }) {
             done={done}
             total={3}
             chain={WEEK}
+            days={WEEK.length}
             className="h-[19.5rem] sm:h-[26rem]"
             label={label}
           />

@@ -24,10 +24,11 @@ export function ReviewTrack({ from, to = from }: { from: number; to?: number }) 
           }}
         >
           <span className="grid h-full w-1/5 place-items-center">
-            <svg viewBox="0 0 52 44" className="h-12">
-              <rect x="3" y="3" width="46" height="30" rx="7" fill={HEAT[1]} />
-              <path d="M12 13h28M12 22h18" stroke="#0e1c4d" strokeWidth="4" strokeLinecap="round" />
-              <path d="M18 33h16l-8 10z" fill={HEAT[1]} />
+            {/* A hammer that hits the step the card is on */}
+            <svg viewBox="0 0 52 48" className="h-12">
+              <rect x="22" y="2" width="9" height="30" rx="3" fill={HEAT[2]} />
+              <path d="M8 26h30c6 0 8 4 8 8v4c0 4-2 8-8 8H8z" fill={HEAT[1]} />
+              <path d="M8 26h8v20H8z" fill="#b9ccff" />
             </svg>
           </span>
         </span>

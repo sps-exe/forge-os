@@ -10,6 +10,7 @@ export function Smithy({
   chain,
   anvilAt = 0.5,
   chainFrom = 0,
+  days,
   ready = true,
   label,
   className = '',
@@ -19,6 +20,7 @@ export function Smithy({
   chain: SmithyState['chain']
   anvilAt?: number
   chainFrom?: number
+  days?: number
   /** False while the data is loading, so that finished tasks do not look like new hits. */
   ready?: boolean
   label: string
@@ -27,7 +29,7 @@ export function Smithy({
   const canvas = useRef<HTMLCanvasElement>(null)
   const smithy = useRef<ReturnType<typeof startSmithy> | null>(null)
   const wasReady = useRef(false)
-  const state: SmithyState = { share: total ? done / total : 0, chain, anvilAt, chainFrom }
+  const state: SmithyState = { share: total ? done / total : 0, chain, anvilAt, chainFrom, days }
   const latest = useRef(state)
   latest.current = state
 

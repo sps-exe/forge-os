@@ -19,6 +19,7 @@ import {
   useTasks,
   type Answer,
 } from '@/lib/api'
+import { useDraft } from '@/lib/draft'
 import { explain } from '@/lib/explain'
 import { show, useKeepFocus } from '@/lib/focus'
 import { dateOf, plural, startsAt } from '@/lib/format'
@@ -45,7 +46,7 @@ function useSettled() {
 const useMove = () => useSend<{ id: string; status: TaskStatus }>('PATCH', 'tasks')
 
 function HowDidItGo({ task, onCancel }: { task: Task; onCancel?: () => void }) {
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useDraft(`forge-note-${task.id}`)
   const tell = useTell()
   const { data: tasks } = useTasks()
   const { data: cards } = useCards()
@@ -55,6 +56,7 @@ function HowDidItGo({ task, onCancel }: { task: Task; onCancel?: () => void }) {
       { id: task.id, confident, notes },
       {
         onSuccess: () => {
+          setNotes('')
           if (!tasks) return
           const old = [...(cards?.due ?? []), ...(cards?.later ?? [])]
           const hadCard = old.some((c) => c.solutionUrl === task.url)
@@ -124,8 +126,8 @@ function ProblemNow({ task }: { task: Task }) {
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold">
         Solve this now <Reward points={XP.problem} />
       </p>
-      <h2 className="mt-2 break-words text-4xl sm:text-6xl">{problem.title}</h2>
-      <p className="mt-2 text-lg">
+      <h2 className="mt-1 break-words text-3xl sm:mt-2 sm:text-6xl">{problem.title}</h2>
+      <p className="mt-1 sm:mt-2 sm:text-lg">
         {problem.level}. Problem {reason?.number} of 6 in {problem.topic.toLowerCase()}.
       </p>
       {task.seenOnLeetCode && (
@@ -140,7 +142,15 @@ function ProblemNow({ task }: { task: Task }) {
         />
       ) : (
         <>
-          <ol className="mt-4 grid max-w-2xl gap-2 leading-snug sm:grid-cols-3 sm:gap-4">
+          <div className="mt-3 flex flex-wrap gap-3 sm:mt-5">
+            <a href={task.url!} target="_blank" rel="noreferrer" className="button-straw">
+              Open on LeetCode <ArrowUpRight className="size-5" aria-hidden />
+            </a>
+            <button className="button-line" onClick={() => setFinished(true)}>
+              <Check className="size-5" aria-hidden /> I finished it
+            </button>
+          </div>
+          <ol className="mt-5 grid max-w-2xl gap-2 leading-snug sm:grid-cols-3 sm:gap-4">
             {[
               'Open it and try for 30 minutes.',
               'Stuck? Read a solution, close it, write it yourself.',
@@ -154,14 +164,6 @@ function ProblemNow({ task }: { task: Task }) {
               </li>
             ))}
           </ol>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <a href={task.url!} target="_blank" rel="noreferrer" className="button-straw">
-              Open on LeetCode <ArrowUpRight className="size-5" aria-hidden />
-            </a>
-            <button className="button-line" onClick={() => setFinished(true)}>
-              <Check className="size-5" aria-hidden /> I finished it
-            </button>
-          </div>
           <div className="mt-3 flex flex-wrap gap-x-6">
             <button className="link" disabled={know.isPending || !settled} onClick={skipKnown}>
               I know this one, show another
@@ -198,20 +200,18 @@ function OtherNow({ task, due, then }: { task: Task; due: number; then?: string 
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold">
           Start with this <Reward points={XP.task} />
         </p>
-        <h2 className="mt-2 text-4xl sm:text-6xl">
+        <h2 className="mt-1 text-3xl sm:mt-2 sm:text-6xl">
           Review {due ? plural(due, 'card') : 'your cards'}
         </h2>
-        <p className="mt-3 max-w-xl">
-          Problems you solved before, back today so that you do not forget them.
-        </p>
+        <Link href="/cards" className="button-straw mt-3 sm:mt-5">
+          Review now
+        </Link>
+        <p className="mt-4 max-w-xl">Old problems, so you do not forget them.</p>
         {then && (
-          <p className="mt-2 text-lg">
+          <p className="mt-2 break-words text-lg">
             Then solve: <b>{then}</b>
           </p>
         )}
-        <Link href="/cards" className="button-straw mt-6">
-          Review now
-        </Link>
       </>
     )
   const question = task.type === 'INTERVIEW_QUESTION'
@@ -220,7 +220,7 @@ function OtherNow({ task, due, then }: { task: Task; due: number; then?: string 
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold">
         {question ? 'Answer this out loud' : 'Do this now'} <Reward points={XP.task} />
       </p>
-      <h2 className="mt-2 break-words text-4xl sm:text-5xl">{task.title}</h2>
+      <h2 className="mt-2 break-words text-3xl sm:text-5xl">{task.title}</h2>
       {question && (
         <p className="mt-3 max-w-xl">
           Take two minutes, as if someone asked you. For a story, say what happened, what you did,
@@ -401,7 +401,7 @@ function List({ data, due }: { data: Data; due: number }) {
   return (
     <TellContext.Provider value={tell}>
       <div ref={box} tabIndex={-1} className="outline-none">
-        <h1 className="title">{headline(waiting.length, done)}</h1>
+        <h1 className="text-3xl sm:text-6xl">{headline(waiting.length, done)}</h1>
         {data.streak.atRisk && (
           <p className="mt-3 max-w-xl text-lg">
             You missed yesterday. That was your rest day, so your chain still holds. Do one thing
@@ -419,7 +419,7 @@ function List({ data, due }: { data: Data; due: number }) {
         {now ? (
           <div
             key={`${now.id} ${now.url}`}
-            className="rise bg-ink text-chalk on-dark mt-6 rounded-3xl p-5 sm:p-9"
+            className="rise bg-ink text-chalk on-dark mt-3 rounded-3xl p-4 sm:mt-6 sm:p-9"
           >
             {now.problem ? (
               <ProblemNow task={now} />
@@ -578,7 +578,8 @@ export function Today() {
     <>
       <div id="forge" />
       <Smithy
-        className="h-[clamp(19rem,31vw,27rem)]"
+        className="h-[15rem] sm:h-[clamp(22rem,32vw,29rem)]"
+        days={streak}
         ready={Boolean(data)}
         done={done}
         total={active.length}
@@ -591,27 +592,36 @@ export function Today() {
         label={`Today's link is ${done} of ${active.length} parts finished. Your chain is ${plural(streak, 'day')} long.`}
       />
       <div className="bg-ink text-chalk on-dark">
-        <div className="wrap flex flex-wrap items-center justify-between gap-x-8 gap-y-1 pb-3 text-base leading-snug">
-          <p>
+        <div className="wrap flex flex-wrap items-center justify-between gap-x-8 gap-y-1 py-1.5 text-base leading-snug sm:pb-3">
+          <p className="min-w-0 max-w-full break-words max-sm:hidden">
             {me?.displayName && <b>Hi {me.displayName}. </b>}
             {me?.bio
               ? `Working towards: ${me.bio}`
               : 'Finish a task, and the hammer bends the iron.'}
           </p>
-          <ul className="flex flex-wrap gap-x-5" aria-label="What the links mean">
+          <ul
+            className="flex flex-wrap gap-x-3 text-sm sm:gap-x-5 sm:text-base"
+            aria-label="What the links mean"
+          >
             {KEY.map(([look, name]) => (
-              <li key={name} className="flex items-center gap-2">
-                <span aria-hidden className={`h-4 w-6 rounded-full border-4 ${look}`} /> {name}
+              <li key={name} className="flex items-center gap-1.5 sm:gap-2">
+                <span aria-hidden className={`h-3.5 w-5 rounded-full border-4 ${look}`} /> {name}
               </li>
             ))}
           </ul>
         </div>
       </div>
-      <div className="wrap pt-8">
+      <div className="wrap pt-4 sm:pt-8">
+        {me && (me.displayName || me.bio) && (
+          <p className="mb-2 min-w-0 break-words leading-snug sm:hidden">
+            {me.displayName && <b>Hi {me.displayName}. </b>}
+            {me.bio && `Working towards: ${me.bio}`}
+          </p>
+        )}
         <Loaded query={{ ...query, data }}>
           {(data) => (
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
-              <section>
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+              <section className="min-w-0">
                 <List data={data} due={due} />
               </section>
               <Side data={data} />
@@ -630,7 +640,8 @@ export function Today() {
 const WAITING = Array.from({ length: 14 }, () => ({ state: 'before' as const, label: '' }))
 
 const KEY = [
+  ['border-straw', 'today'],
   ['border-sky', 'practised'],
-  ['border-straw border-dashed', 'rest day'],
+  ['border-straw border-dashed', 'rest'],
   ['border-red', 'missed'],
 ] as const
