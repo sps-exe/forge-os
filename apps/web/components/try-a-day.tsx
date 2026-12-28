@@ -40,6 +40,17 @@ const WEEK: { state: LinkState; label: string }[] = [
   { state: 'today', label: 'W' },
 ]
 
+/** The forge of the first page with a day half done, for pages that have nothing of their own. */
+export const WeekForge = () => (
+  <Smithy
+    done={2}
+    total={3}
+    chain={WEEK}
+    className="h-60 sm:h-72"
+    label="A forge with a chain of days and a hot iron on the anvil."
+  />
+)
+
 export function TryADay({ children }: { children: React.ReactNode }) {
   const [said, setSaid] = useState<string[]>([])
   const done = said.length

@@ -165,6 +165,17 @@
   }
 }
 
+.swing {
+  transform-origin: 259px 26px;
+  animation: swing 2.4s ease-in-out infinite;
+}
+
+@keyframes swing {
+  50% {
+    transform: rotate(13deg);
+  }
+}
+
 .turn {
   perspective: 1400px;
 }
@@ -185,6 +196,7 @@
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 

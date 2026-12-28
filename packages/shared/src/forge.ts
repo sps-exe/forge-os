@@ -197,9 +197,10 @@ export class Forge {
     await this.store.addTasks(day, [
       { id, type: 'CUSTOM', title: input.title, url: input.url || null, status: 'PENDING' },
     ])
-    // Many requests can pass the check above at once, so the ones over the limit are taken back.
+    // Many requests can pass the check above at once, so each one counts again after saving. In such
+    // a burst a few too many may be taken back, but the limit is never passed.
     const saved = (await this.store.tasks(day)).filter((t) => t.type === 'CUSTOM')
-    if (saved.findIndex((t) => t.id === id) >= MAX_OWN_TASKS) {
+    if (saved.length > MAX_OWN_TASKS) {
       await this.store.removeTask(id)
       throw new ForgeError(409, `You can add up to ${MAX_OWN_TASKS} tasks a day.`)
     }
@@ -322,7 +323,7 @@ export class Forge {
       reviewCount: 0,
     })
     // The same guard as for own tasks, against many requests at once.
-    if ((await this.store.cards()).findIndex((c) => c.id === id) >= MAX_CARDS) {
+    if ((await this.store.cards()).length > MAX_CARDS) {
       await this.store.removeCard(id)
       throw new ForgeError(409, `You can keep up to ${MAX_CARDS} cards. Remove one first.`)
     }

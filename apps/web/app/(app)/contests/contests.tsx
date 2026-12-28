@@ -64,28 +64,36 @@ function Next({ contest, onStart }: { contest: Contest; onStart: () => void }) {
   ] as const
   return (
     <section className="on-light bg-straw text-ink mb-6 rounded-3xl p-5 sm:p-8">
-      <p className="font-bold">The next one starts in</p>
-      <div className="my-4 grid max-w-xl grid-cols-4 gap-2 text-center sm:gap-4" role="timer">
-        {parts.map(([value, name]) => (
-          <span key={name}>
-            <span className="bg-ink text-straw font-poster block overflow-hidden rounded-2xl py-2 text-5xl font-black leading-none sm:py-4 sm:text-7xl">
-              <span key={value} className={name === 'seconds' ? 'rise block' : 'block'}>
-                {String(value).padStart(2, '0')}
+      <div className="lg:grid lg:grid-cols-2 lg:items-center lg:gap-8">
+        <div>
+          <p className="font-bold">The next one starts in</p>
+          <div className="my-4 grid max-w-xl grid-cols-4 gap-2 text-center sm:gap-4" role="timer">
+            {parts.map(([value, name]) => (
+              <span key={name}>
+                <span className="bg-ink text-straw font-poster block overflow-hidden rounded-2xl py-2 text-5xl font-black leading-none sm:py-4 sm:text-7xl">
+                  <span key={value} className={name === 'seconds' ? 'rise block' : 'block'}>
+                    {String(value).padStart(2, '0')}
+                  </span>
+                </span>
+                <span className="mt-1 block text-base">
+                  {value === 1 ? name.slice(0, -1) : name}
+                </span>
               </span>
-            </span>
-            <span className="mt-1 block text-base">{value === 1 ? name.slice(0, -1) : name}</span>
-          </span>
-        ))}
-      </div>
-      <h2 className="break-words text-4xl">{contest.name}</h2>
-      <p className="mt-1">
-        {contest.site}, {lengthOf(contest.minutes)}, {startsAt(contest.startsAt)}
-      </p>
-      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-        <a className="button-ink" href={contest.url} target="_blank" rel="noreferrer">
-          Open it <ArrowUpRight className="size-5" aria-hidden />
-        </a>
-        <Buttons contest={contest} />
+            ))}
+          </div>
+        </div>
+        <div className="min-w-0">
+          <h2 className="break-words text-4xl">{contest.name}</h2>
+          <p className="mt-1">
+            {contest.site}, {lengthOf(contest.minutes)}, {startsAt(contest.startsAt)}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <a className="button-ink" href={contest.url} target="_blank" rel="noreferrer">
+              Open it <ArrowUpRight className="size-5" aria-hidden />
+            </a>
+            <Buttons contest={contest} />
+          </div>
+        </div>
       </div>
     </section>
   )

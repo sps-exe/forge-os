@@ -64,9 +64,16 @@ function Review({
 
   const face = 'face col-start-1 row-start-1 rounded-3xl p-5 sm:p-9'
   return (
-    <div ref={box} tabIndex={-1} className="turn rise outline-none">
+    <div ref={box} tabIndex={-1} className="turn rise mx-auto max-w-2xl outline-none">
       <div className="grid" style={{ transform: open ? 'rotateY(180deg)' : 'none' }}>
-        <div className={`${face} bg-ink text-chalk on-dark`} inert={open}>
+        <div
+          className={`${face} bg-ink text-chalk on-dark border-sky flex flex-col items-center border-[6px] text-center`}
+          inert={open}
+        >
+          {/* Five cold blocks: this card has cooled down all the way. */}
+          <span className="mb-4">
+            <HeatBar heat={0} label="This card has gone cold" />
+          </span>
           <p className="font-bold">
             {left === 1 ? 'Last card for today' : `${left} cards for today`}
           </p>
@@ -74,7 +81,7 @@ function Review({
           <p className="mt-2 text-lg">
             {card.topic}, {card.difficulty.toLowerCase()}
           </p>
-          <p className="mt-6 max-w-xl text-lg">
+          <p className="mt-5 max-w-xl text-lg">
             How would you solve it? Say the steps, then check.
           </p>
           <button className="button-straw mt-4" onClick={() => setOpen(true)}>

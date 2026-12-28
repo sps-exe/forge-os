@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { startSignIn } from '@/app/actions'
 import { Logo } from '@/components/logo'
+import { WeekForge } from '@/components/try-a-day'
 import { currentUserId, signInWith } from '@/lib/auth'
 
 export const metadata: Metadata = { title: 'Sign in' }
@@ -34,8 +35,10 @@ export default async function SignIn({
           <Logo />
         </div>
       </header>
-      <main className="bg-straw min-h-[calc(100vh-4rem)] px-4 py-14">
-        <div className="tile mx-auto max-w-md">
+      <main className="bg-straw min-h-[calc(100vh-4rem)] pb-14">
+        <WeekForge />
+        <div className="bg-ink mb-8 h-3" />
+        <div className="tile mx-4 max-w-md sm:mx-auto">
           <h1 className="text-5xl">
             {open ? 'Keep your plan on every device' : 'No account needed'}
           </h1>

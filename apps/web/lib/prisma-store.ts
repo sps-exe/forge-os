@@ -138,10 +138,7 @@ export function prismaStore(prisma: PrismaClient, userId: string): Store {
     },
 
     async cards() {
-      const rows = await prisma.revisionItem.findMany({
-        where: { userId },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      })
+      const rows = await prisma.revisionItem.findMany({ where: { userId } })
       return rows.map((row) => ({
         id: row.id,
         title: row.title,

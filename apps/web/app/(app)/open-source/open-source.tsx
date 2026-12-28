@@ -16,7 +16,7 @@ function Row({ issue, i }: { issue: Issue; i: number }) {
         href={issue.url}
         target="_blank"
         rel="noreferrer"
-        className={`group flex w-full flex-col rounded-3xl p-5 transition-transform duration-200 hover:-translate-y-1 ${TILES[i % 3]}`}
+        className={`on-light text-ink group flex w-full flex-col rounded-3xl p-5 transition-transform duration-200 hover:-translate-y-1 ${TILES[i % 3]}`}
       >
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1 font-bold">
           <span className="break-all">{issue.repo}</span>
@@ -56,7 +56,7 @@ export function OpenSource() {
   const [language, setLanguage] = useState<Language>('TypeScript')
   const query = useIssues(language)
   return (
-    <div className="wrap pt-8">
+    <div className="wrap on-dark pt-8">
       <h1 className="title">Fix something real</h1>
       <p className="mt-3 max-w-2xl text-lg">
         Well-known projects mark small jobs for newcomers. A merged fix is something to talk about
@@ -69,7 +69,7 @@ export function OpenSource() {
             <button
               key={name}
               aria-pressed={name === language}
-              className="border-ink aria-pressed:bg-ink aria-pressed:text-chalk min-h-12 rounded-xl border-[3px] px-5 font-bold transition-colors"
+              className="border-chalk aria-pressed:bg-straw aria-pressed:border-straw aria-pressed:text-ink min-h-12 rounded-xl border-[3px] px-5 font-bold transition-colors"
               onClick={() => setLanguage(name)}
             >
               {name}

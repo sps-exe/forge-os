@@ -50,7 +50,7 @@ export const PAGES = [
     label: 'Open source',
     words: 'github issues help repositories',
     icon: GitPullRequest,
-    color: 'bg-chalk text-ink',
+    color: 'bg-deep text-chalk',
   },
 ] as const
 
