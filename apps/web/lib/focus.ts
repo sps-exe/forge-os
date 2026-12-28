@@ -14,3 +14,12 @@ export function useKeepFocus<T extends HTMLElement>(change: unknown) {
   }, [change])
   return ref
 }
+
+/** Brings a part of the page into view, at once for people who asked for less motion. */
+export function show(
+  element: Element | null | undefined,
+  block: ScrollLogicalPosition = 'nearest',
+) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  element?.scrollIntoView({ block, behavior: calm ? 'auto' : 'smooth' })
+}

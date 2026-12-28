@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { daysBetween, heatOf, nextInterval, type Day } from '@forge/shared'
@@ -9,7 +9,7 @@ import { FollowACard } from '@/components/follow-a-card'
 import { HeatBar } from '@/components/heat'
 import { Loaded } from '@/components/loaded'
 import { useCards, useSend } from '@/lib/api'
-import { useKeepFocus } from '@/lib/focus'
+import { show, useKeepFocus } from '@/lib/focus'
 import { dateOf, plural } from '@/lib/format'
 import { ReviewTrack } from './review-track'
 
@@ -266,6 +266,10 @@ export function Cards() {
   const [answered, setAnswered] = useState<Answered | null>(null)
   const opener = useKeepFocus<HTMLButtonElement>(adding)
   const box = useKeepFocus<HTMLDivElement>(`${answered?.card.id} ${query.data?.due[0]?.id}`)
+  // On a small screen the next part can start above the pressed button.
+  useEffect(() => {
+    if (box.current && box.current.getBoundingClientRect().top < 0) show(box.current, 'start')
+  }, [answered, box])
 
   return (
     <div className="wrap pt-8">
@@ -286,7 +290,7 @@ export function Cards() {
           {({ due, later, day }) => (
             <>
               {(answered || due[0]) && (
-                <div ref={box} tabIndex={-1} className="outline-none">
+                <div ref={box} tabIndex={-1} className="scroll-mt-4 outline-none">
                   {answered ? (
                     <Result
                       answered={answered}

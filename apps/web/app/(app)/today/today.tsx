@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Check, Plus, Undo2 } from 'lucide-react'
 import { firstInterval, XP, type TaskStatus } from '@forge/shared'
 import { Loaded } from '@/components/loaded'
@@ -20,7 +20,7 @@ import {
   type Answer,
 } from '@/lib/api'
 import { explain } from '@/lib/explain'
-import { useKeepFocus } from '@/lib/focus'
+import { show, useKeepFocus } from '@/lib/focus'
 import { dateOf, plural, startsAt } from '@/lib/format'
 import { Why } from './why'
 
@@ -386,6 +386,14 @@ function List({ data, due }: { data: Data; due: number }) {
   const now = waiting.find((t) => t.id === picked) ?? waiting[0]
   const others = data.tasks.filter((t) => t.id !== now?.id)
   const done = active.length - waiting.length
+  const noteBox = useRef<HTMLDivElement>(null)
+  const doneBefore = useRef(done)
+  // A finished task is a hammer blow, so the anvil has to be in view. Other notes only need reading.
+  useEffect(() => {
+    if (done > doneBefore.current) show(document.getElementById('forge'), 'start')
+    else if (note) show(noteBox.current)
+    doneBefore.current = done
+  }, [done, note])
   const box = useKeepFocus<HTMLDivElement>(
     `${now?.id} ${data.tasks.map((t) => t.title + t.status).join()}`,
   )
@@ -400,7 +408,7 @@ function List({ data, due }: { data: Data; due: number }) {
             today to keep it.
           </p>
         )}
-        <div className={note ? 'mt-6' : ''}>
+        <div ref={noteBox} className={note ? 'mt-6 scroll-my-24' : ''}>
           <Note told={note?.told ?? null} onClose={() => setNote(null)} />
           {note?.undo && (
             <button className="link" onClick={note.undo}>
@@ -568,6 +576,7 @@ export function Today() {
   const streak = data?.streak.current ?? 0
   return (
     <>
+      <div id="forge" />
       <Smithy
         className="h-[clamp(19rem,31vw,27rem)]"
         ready={Boolean(data)}

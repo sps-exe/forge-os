@@ -210,7 +210,10 @@ function Site({ platform, handle }: { platform: Platform; handle: string }) {
           <>
             <dl className="mt-3 grid grid-cols-2 gap-4">
               {FACTS[platform](stats).map(([value, label]) => (
-                <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
+                <div
+                  key={label}
+                  className={`flex min-w-0 flex-col-reverse justify-end ${String(value).length > 16 ? 'col-span-2' : ''}`}
+                >
                   <dt className="leading-snug">{label}</dt>
                   <dd className="font-poster break-words text-3xl font-black leading-tight">
                     {value ?? 'None yet'}

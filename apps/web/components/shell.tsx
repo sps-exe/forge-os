@@ -20,11 +20,13 @@ function TrialBar({ kind }: { kind?: string }) {
         <p className="py-2">
           {sample ? (
             <>
-              <b>This is sample data.</b> Press anything. It starts fresh every day.
+              <b>This is sample data.</b> Press anything.{' '}
+              <span className="hidden sm:inline">It starts fresh every day.</span>
             </>
           ) : (
             <>
-              <b>Saved in this browser only.</b> It does not move to an account.
+              <b>Saved in this browser only.</b>{' '}
+              <span className="hidden sm:inline">It does not move to an account.</span>
             </>
           )}
         </p>
@@ -66,10 +68,9 @@ function Points() {
           style={{ '--part': data.have / data.need } as React.CSSProperties}
         />
       </span>
+      <span className="min-[400px]:hidden">Lv</span>
       <span className="font-poster text-straw text-2xl font-black">{data.level}</span>
-      <span className="hidden min-[400px]:block">
-        {data.xp.toLocaleString()} pts
-      </span>
+      <span className="hidden min-[400px]:block">{data.xp.toLocaleString()} pts</span>
     </Link>
   )
 }

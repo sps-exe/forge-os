@@ -15,11 +15,11 @@ export const SAMPLE_HANDLE = 'sample'
 const sampleLeetCode = () => ({
   handle: SAMPLE_HANDLE,
   solvedCount: 31,
-  rating: null,
+  rating: 1534,
   maxRating: null,
   rank: null,
   streak: null,
-  details: { easy: 24, medium: 7, hard: 0 },
+  details: { easy: 24, medium: 7, hard: 0, history: [1500, 1478, 1491, 1509, 1502, 1534] },
   capturedAt: new Date().toISOString(),
 })
 

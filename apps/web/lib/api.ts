@@ -75,10 +75,18 @@ export function useRefresh() {
 
 export function useSend<Body, T = null>(method: string, path: string) {
   const refresh = useRefresh()
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: (body: Body) => send(method, path, body) as Promise<T>,
     onError: (error) => toast.error(error.message),
     // After deleting an account there is nothing left to read.
     onSettled: method === 'DELETE' && path === 'me' ? undefined : refresh,
   })
+  const { mutateAsync, isPending } = mutation
+  /** `onSuccess` also runs when the pressed button is gone by then, unlike the library's own one. */
+  const mutate = useCallback(
+    (body: Body, { onSuccess }: { onSuccess?: (answer: T) => void } = {}) =>
+      void mutateAsync(body).then(onSuccess, () => {}),
+    [mutateAsync],
+  )
+  return { mutate, isPending }
 }

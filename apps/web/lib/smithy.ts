@@ -30,7 +30,7 @@ interface Spark extends Point {
 
 const STEP = 1 / 60
 /** The hooks are a little closer together than the chain is long, so it hangs down. */
-const SLACK = 0.984
+const SLACK = 0.991
 const ANVIL =
   'M842 290h262v28h-50c-28 6-34 20-26 36h34v26H890v-26h34c8-18 0-32-32-36-26-4-42-12-50-28z'
 const RINGS = ['#2147b4', '#2851c4', '#325dd3', '#4270e4']
@@ -46,7 +46,7 @@ const between = (t: number, from: number, to: number) =>
   Math.min(1, Math.max(0, (t - from) / (to - from)))
 
 /** The middle line of today's iron: a straight bar at 0, a closed link at 1. */
-function bent(bend: number, size: number): Point[] {
+export function bent(bend: number, size: number): Point[] {
   const half = (side: 1 | -1) => {
     const points: Point[] = []
     const steps = 48
@@ -113,7 +113,7 @@ export function startSmithy(canvas: HTMLCanvasElement, first: SmithyState, calm:
     const top = Math.max(34, 40 * unit)
     knots = Array.from({ length: links.length + 1 }, (_, i) => {
       const t = i / links.length
-      const y = top + Math.sin(Math.PI * t) * pitch * links.length * 0.078
+      const y = top + Math.sin(Math.PI * t) * pitch * links.length * 0.058
       return { x: left + span * t, y, px: left + span * t, py: y }
     })
     if (!calm) return
@@ -132,7 +132,7 @@ export function startSmithy(canvas: HTMLCanvasElement, first: SmithyState, calm:
     ctx.setTransform(dense, 0, 0, dense, 0, 0)
     unit = Math.min(
       1.25,
-      Math.max(0.62, Math.min((width * (1 - state.chainFrom)) / 560, height / 440)),
+      Math.max(0.62, Math.min((width * (1 - state.chainFrom)) / 560, height / 490)),
     )
     layChain()
     draw()
