@@ -4,7 +4,7 @@ Tells you which coding problem to solve today, brings it back before you forget 
 
 **Try it: https://forge-app-sps-exe.vercel.app/try** (sample data, no account needed)
 
-![A chain with one link for each day of practice, above an anvil with today's half-bent link](docs/today.webp)
+![A chain with one link for each day of practice, above a brick furnace with a hammer over a hot bar on the anvil](docs/today.webp)
 
 _This is the sample that opens at the link above._
 
@@ -26,7 +26,9 @@ People preparing for coding interviews lose time deciding what to practise, forg
 - **Tells you the news**: a card that is due, a contest that starts soon, a badge you won
 - **Explains itself.** After each action it says what happened, why, and what would go wrong without it
 
-The forge at the top is the progress bar: every finished task is a hammer blow that bends the hot iron, until it closes and joins the chain. Press Ctrl+K to jump to any page.
+- **Keeps your history.** The last days are listed with what you finished, under a calendar of 14 weeks
+
+The forge at the top is the progress bar: every finished task is a hammer blow that bends the hot iron and feeds the fire, until the iron closes, flies to the chain and the day is stamped as done. Press Ctrl+K to jump to any page.
 
 ## How it works
 
@@ -74,5 +76,6 @@ One sign-in provider is enough. Its callback address is `/api/auth/callback/gith
 
 - LeetCode only shows the last 20 solved problems, so older ones are not noticed. Use "I know this one" for those.
 - The LeetCode and GitHub numbers are read the way their own public pages do it. If a site changes that, its numbers stop until the code is updated. The plan and the cards keep working.
-- Without an account, everything is saved in one browser and is lost if you clear its data.
+- Without an account, everything is saved in one browser and is lost if you clear its data. Settings can download a copy and load it again.
+- The sample at `/try` is made fresh each day until you change something in it. After that it is yours.
 - There are no reminders by email or phone, and the list of news you have read stays on one device.

@@ -47,11 +47,13 @@ After 1, 3, 7, 14 and then every 30 days. Remember it, and it moves one step up.
 
 ### The chain (`days.ts`)
 
-A day counts if at least one task is finished. One missed day is forgiven, but not a second one within 7 days. A day is a calendar date such as `2026-12-28` in your own time zone, not a moment in time, because "yesterday" is not always 24 hours ago.
+A day counts if at least one task is finished. One missed day is forgiven, but not a second one within 7 days. A day is a calendar date such as `2026-12-28` in your own time zone, not a moment in time, because "yesterday" is not always 24 hours ago. If you move west, work already dated "tomorrow" still counts.
 
 ### Points, levels, weekly goals and badges (`goals.ts`)
 
 A problem gives 25 points, any other task 10. Streaks of 3, 7, 14 and 30 days give 100, and weekly goals give 80 to 150. Level _n_ starts at (n − 1)² × 100 points.
+
+A change to your level or interview date also changes the open problems of the same day.
 
 **Points are never saved.** They are counted again from the finished tasks each time. That removes a whole group of bugs: pressing done and undo cannot create points, two open tabs cannot count something twice, and the number cannot drift away from what really happened.
 
@@ -79,12 +81,17 @@ If a site does not answer, the last saved numbers are shown and marked as old. C
 
 The same `Forge` class runs in two places. With an account it runs on the server and saves to Postgres. At `/try` it runs inside the browser and saves to `localStorage`. The version without an account is therefore the real app and not a copy of it.
 
+The browser data is checked each time it is read. Damaged data is set aside and a fresh sample opens, instead of a broken page. The sample is made again each day, but never after you have changed something in it.
+
 Tests use this too. `store-cases.ts` is one list of stories ("solve a problem, go to the next day, the card is there"), and it is played against both stores.
 
 ## The forge at the top (`apps/web/lib/smithy.ts`)
 
 It is drawn on a canvas with no extra library.
 
+- **Layout.** The chain is placed first, and everything under it is sized to the room that is left, so the raised hammer can never reach a link.
+- **Furnace.** A brick arch with three layers of flame. The flames grow with today's share of finished tasks.
+- **Finished day.** The closed link is held big above the anvil, flies to the chain, and a plate says which day it was.
 - **Chain.** Each joint is a point that remembers where it was a moment ago, so it keeps moving on its own. After each step, neighbours are pulled back to the right distance. This is Verlet integration. You can grab it.
 - **Bar.** The middle line of the bar is walked in small steps, turning a little at each one. How much it turns grows from "not at all" to "exactly a closed link".
 - **Sparks** are points with speed and gravity that bounce once on the floor.
@@ -112,6 +119,9 @@ Finishing a problem takes three steps: mark it solved, make the card, mark the t
 
 **Why an interface for storage?**
 It lets the same rules run in the browser and on the server, and makes tests fast, because most of them need no database.
+
+**How do you hold a limit when many requests arrive at once?**
+The limit is checked before saving and counted again after it. A request that finds the count too high takes its own row back. In a burst this can refuse a few too many, but the limit is never passed, and it needs no lock.
 
 **What was the hardest bug?**
 Dates. For example, "24 hours from now" is the wrong day on the evening before the clocks change. A card promised for tomorrow came back a day late. There is a test for exactly that night now.
