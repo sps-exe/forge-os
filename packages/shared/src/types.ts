@@ -112,6 +112,7 @@ export interface Store {
   moveTask(id: string, to: TaskStatus): Promise<void>
   /** Only changes a task that is not finished. */
   replaceTask(id: string, title: string, url: string): Promise<void>
+  removeTask(id: string): Promise<void>
   days(): Promise<DayCount[]>
 
   solved(): Promise<Solved[]>

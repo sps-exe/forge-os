@@ -287,7 +287,9 @@ export function Progress() {
                     <p className="mt-3">
                       {streak.best > streak.current &&
                         `Your best was ${plural(streak.best, 'day')}. `}
-                      {pace.left > 0
+                      {pace.daysLeft === 0
+                        ? 'Your interview is today. Good luck!'
+                        : pace.left > 0
                         ? `You finish the plan on ${dateOf(pace.finishOn, { day: 'numeric', month: 'long', year: 'numeric' })} at ${plural(pace.perDay, 'problem')} a day.`
                         : 'You finished your whole plan.'}
                     </p>

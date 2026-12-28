@@ -24,6 +24,8 @@ export const handleInput = z
   .string()
   .trim()
   .regex(/^[\w.-]{1,40}$/, 'A username only has letters, numbers, dots, dashes and underscores.')
+  // These two would change which page of the site is read.
+  .refine((v) => v !== '.' && v !== '..', 'That is not a username.')
 
 const planBody = z.object({
   timezone: z.string().refine(isTimezone, 'Choose a time zone from the list.').optional(),

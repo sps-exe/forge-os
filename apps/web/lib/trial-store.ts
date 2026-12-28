@@ -1,6 +1,8 @@
 import {
   addDays,
   dayIn,
+  isDay,
+  isTimezone,
   memoryStore,
   problemsLeft,
   problemUrl,
@@ -116,10 +118,48 @@ export function sampleState(now: Date, timezone: string): MemoryState {
   return state
 }
 
-/** The sample is a story that ends yesterday. A day later it would only show missed days. */
-export const isOldSample = ({ profile, tasks }: MemoryState, now: Date) =>
+/**
+ * The sample is a story that ends yesterday. A day later it would only show missed days, so it is
+ * made again, but never after the visitor has changed something in it.
+ */
+export const isOldSample = ({ profile, tasks, touched }: MemoryState, now: Date) =>
   profile.kind === 'sample' &&
+  !touched &&
   tasks[0]?.day !== addDays(dayIn(profile.timezone, now), -HISTORY.length)
+
+const isText = (...values: unknown[]) => values.every((v) => typeof v === 'string')
+const isList = (list: unknown, fits: (item: any) => boolean) =>
+  Array.isArray(list) && list.every((item) => item && typeof item === 'object' && fits(item))
+
+/** Saved or imported data, or null if the app could not work with it. */
+export function readState(raw: string): MemoryState | null {
+  try {
+    const state = JSON.parse(raw)
+    const { kind, timezone, interviewOn, startRound } = state.profile
+    const ok =
+      (kind === 'sample' || kind === 'browser') &&
+      isText(timezone) &&
+      isTimezone(timezone) &&
+      (interviewOn === null || isDay(interviewOn)) &&
+      [null, 1, 2, 3].includes(startRound) &&
+      isList(state.tasks, (t) => isText(t.id, t.title, t.type, t.status) && isDay(t.day)) &&
+      isList(state.solved, (s) => isText(s.slug)) &&
+      isList(
+        state.cards,
+        (c) =>
+          isText(c.id, c.title, c.topic, c.difficulty) &&
+          !Number.isNaN(Date.parse(c.nextReviewAt)) &&
+          c.intervalDays > 0,
+      ) &&
+      isList(
+        state.accounts,
+        (a) => isText(a.platform, a.handle) && (a.stats === null || Boolean(a.stats?.details)),
+      )
+    return ok ? state : null
+  } catch {
+    return null
+  }
+}
 
 let inMemory: MemoryState | null = null
 
@@ -137,10 +177,12 @@ function save(state: MemoryState) {
 function load(): MemoryState {
   try {
     const saved = localStorage.getItem(KEY)
-    const state = saved && JSON.parse(saved)
-    if (state?.profile && Array.isArray(state.tasks)) inMemory = state
+    const state = saved && readState(saved)
+    if (state) inMemory = state
+    // Damaged data is set aside, not thrown away, and a new sample takes its place below.
+    else if (saved) localStorage.setItem(`${KEY}-damaged`, saved)
   } catch {
-    // Unreadable data is replaced with a new sample below.
+    // Storage is blocked.
   }
   if (!inMemory || isOldSample(inMemory, new Date())) showSample()
   return inMemory!
@@ -148,5 +190,21 @@ function load(): MemoryState {
 
 export const showSample = () => save(sampleState(new Date(), timezone()))
 export const startEmpty = () => save(emptyState(timezone()))
+
+export function touchSample() {
+  const state = load()
+  if (state.profile.kind === 'sample' && !state.touched) save({ ...state, touched: true })
+}
+
+export const isTouched = () => Boolean(load().touched)
+
+export const exportState = () => JSON.stringify(load())
+
+/** False if the file is not a copy of Forge OS data. */
+export function importState(raw: string) {
+  const state = readState(raw)
+  if (state) save(state.profile.kind === 'sample' ? { ...state, touched: true } : state)
+  return Boolean(state)
+}
 
 export const trialStore = memoryStore(load, save, startEmpty)

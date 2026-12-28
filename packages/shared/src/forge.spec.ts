@@ -41,6 +41,8 @@ describe('what people type', () => {
     ['POST', 'cards', { title: 'x', topic: 'y', difficulty: 'Impossible' }],
     ['POST', 'accounts', { platform: 'GITHUB', handle: '../../etc' }],
     ['POST', 'accounts', { platform: 'MYSPACE', handle: 'me' }],
+    ['POST', 'accounts', { platform: 'GITHUB', handle: '..' }],
+    ['POST', 'accounts', { platform: 'GITHUB', handle: '.' }],
     ['PATCH', 'me', { timezone: 'Mars/Base' }],
     ['PATCH', 'me', { interviewOn: '2026-02-30' }],
     ['PATCH', 'me', { interviewOn: '2001-01-01' }],

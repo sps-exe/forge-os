@@ -442,7 +442,7 @@ function List({ data, due }: { data: Data; due: number }) {
           </ul>
         )}
         <div className="mt-3 flex flex-wrap gap-x-8">
-          {!now && data.pace.left > 0 && (
+          {!now && data.pace.left > 0 && data.pace.daysLeft !== 0 && (
             <button
               className="link"
               disabled={another.isPending}

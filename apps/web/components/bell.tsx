@@ -48,14 +48,16 @@ function useNews(): News[] {
       text: 'Look at them today, before you forget them.',
       href: '/cards',
     })
-  for (const contest of contests?.contests ?? [])
-    if (Date.parse(contest.startsAt) - Date.now() < DAY)
+  for (const contest of contests?.contests ?? []) {
+    const wait = Date.parse(contest.startsAt) - Date.now()
+    if (wait > 0 && wait < DAY)
       news.push({
         id: contest.id,
         title: `Soon: ${contest.name}`,
         text: `Starts ${startsAt(contest.startsAt)}.`,
         href: '/contests',
       })
+  }
   for (const win of goals?.wins ?? [])
     news.push({
       id: win.id,
@@ -73,7 +75,8 @@ export function Bell() {
   const [read, setRead] = useState<string[] | null>(null)
   useEffect(() => {
     try {
-      setRead(JSON.parse(localStorage.getItem(KEY) ?? '[]'))
+      const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+      setRead(Array.isArray(saved) ? saved : [])
     } catch {
       setRead([])
     }

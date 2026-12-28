@@ -23,7 +23,7 @@ export function PlanForm({
   onSaved?: () => void
 }) {
   const today = dayIn(plan.timezone, new Date())
-  const upcoming = plan.interviewOn && plan.interviewOn > today ? plan.interviewOn : null
+  const upcoming = plan.interviewOn && plan.interviewOn >= today ? plan.interviewOn : null
   const [date, setDate] = useState<Day>(upcoming ?? '')
   const [round, setRound] = useState(plan.startRound ?? 1)
   const save = useSend<Partial<Plan>>('PATCH', 'me')
@@ -67,7 +67,7 @@ export function PlanForm({
           type="date"
           className="field max-w-xs"
           value={date}
-          min={addDays(today, 1)}
+          min={upcoming === today ? today : addDays(today, 1)}
           onChange={(e) => setDate(e.target.value)}
         />
       </label>

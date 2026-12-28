@@ -93,6 +93,9 @@ export function prismaStore(prisma: PrismaClient, userId: string): Store {
         data: { title, url },
       })
     },
+    async removeTask(id) {
+      await prisma.dailyTask.deleteMany({ where: { id, userId } })
+    },
     async days() {
       const rows = await prisma.dailyTask.groupBy({
         by: ['date', 'status', 'type'],
@@ -135,7 +138,10 @@ export function prismaStore(prisma: PrismaClient, userId: string): Store {
     },
 
     async cards() {
-      const rows = await prisma.revisionItem.findMany({ where: { userId } })
+      const rows = await prisma.revisionItem.findMany({
+        where: { userId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
       return rows.map((row) => ({
         id: row.id,
         title: row.title,
