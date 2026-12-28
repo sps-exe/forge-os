@@ -18,6 +18,9 @@ export interface Plan {
   interviewOn: Day | null
   /** Null until the person has answered the two questions at the start. */
   startRound: number | null
+  displayName: string | null
+  /** What this person is working towards. */
+  bio: string | null
 }
 
 export interface Profile extends Plan {
@@ -34,7 +37,22 @@ export interface PlatformStats {
   maxRating: number | null
   rank: string | null
   streak: number | null
-  details: { easy?: number; medium?: number; hard?: number; year?: number; recent?: string[] }
+  details: {
+    easy?: number
+    medium?: number
+    hard?: number
+    /** Problems solved lately, newest first. */
+    recent?: string[]
+    /** The rating after each contest, oldest first. */
+    history?: number[]
+    /** GitHub contributions in the last year. */
+    year?: number
+    /** One digit from 0 to 4 for each of those days, oldest first. */
+    calendar?: string
+    followers?: number
+    stars?: number
+    languages?: string[]
+  }
   capturedAt: string
 }
 
@@ -55,6 +73,8 @@ export interface Task {
 export interface DayCount {
   day: Day
   done: number
+  /** How many of the finished tasks were problems from the plan. */
+  problems: number
   total: number
 }
 

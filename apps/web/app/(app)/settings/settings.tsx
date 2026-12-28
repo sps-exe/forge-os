@@ -75,13 +75,56 @@ function Site({ platform, handle }: { platform: Platform; handle?: string }) {
   )
 }
 
+function Person({ name, goal }: { name: string | null; goal: string | null }) {
+  const save = useSend<Record<string, FormDataEntryValue>>('PATCH', 'me')
+  return (
+    <section className="tile">
+      <h2 className="text-4xl">You</h2>
+      <form
+        className="mt-3 space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          save.mutate(Object.fromEntries(new FormData(event.currentTarget)), {
+            onSuccess: () => toast('Saved. You see it on the Today page.'),
+          })
+        }}
+      >
+        <label className="block">
+          <span className="label">Your name</span>
+          <input
+            name="displayName"
+            className="field"
+            maxLength={40}
+            defaultValue={name ?? ''}
+            autoComplete="given-name"
+          />
+        </label>
+        <label className="block">
+          <span className="label">What are you working towards?</span>
+          <textarea
+            name="bio"
+            className="field"
+            rows={2}
+            maxLength={280}
+            defaultValue={goal ?? ''}
+            placeholder="A summer internship as a backend developer"
+          />
+        </label>
+        <button className="button-ink" disabled={save.isPending}>
+          Save
+        </button>
+      </form>
+    </section>
+  )
+}
+
 function Data({ kind, email }: { kind: string; email: string | null }) {
   const removeAll = useSend<void>('DELETE', 'me')
   const refresh = useRefresh()
   const account = kind === 'account'
   return (
-    <section>
-      <h2 className="text-2xl">{account ? 'Your account' : 'Your data'}</h2>
+    <section className="tile">
+      <h2 className="text-4xl">{account ? 'Your account' : 'Your data'}</h2>
       <p className="mb-4 mt-2 break-words">
         {account
           ? `Signed in as ${email}`
@@ -138,12 +181,12 @@ export function Settings() {
 
   return (
     <div className="wrap pt-8">
-      <h1 className="text-3xl sm:text-4xl">Settings</h1>
+      <h1 className="title">Settings</h1>
       <Loaded query={me}>
         {({ kind, email, ...plan }) => (
-          <div className="mt-8 grid gap-12 lg:grid-cols-2 lg:gap-14">
-            <section>
-              <h2 className="mb-4 text-2xl">Your plan</h2>
+          <div className="mt-7 grid items-start gap-6 lg:grid-cols-2">
+            <section className="tile min-w-0">
+              <h2 className="mb-4 text-4xl">Your plan</h2>
               <PlanForm
                 key={`${plan.interviewOn}-${plan.startRound}`}
                 plan={plan}
@@ -177,9 +220,10 @@ export function Settings() {
               </label>
               <p className="mt-1">Your new list starts at midnight in this time zone.</p>
             </section>
-            <div className="space-y-12">
-              <section>
-                <h2 className="text-2xl">Your coding sites</h2>
+            <div className="grid min-w-0 gap-6">
+              <Person name={plan.displayName} goal={plan.bio} />
+              <section className="tile">
+                <h2 className="text-4xl">Your coding sites</h2>
                 <p className="mb-4 mt-2">
                   Forge OS reads your public page. It never needs a password.
                 </p>

@@ -1,10 +1,19 @@
 import Link from 'next/link'
 
+/** An anvil with a hot bar on it, stamped on a red plate. The same drawing is in app/icon.svg. */
+export const Mark = ({ className = 'size-9' }: { className?: string }) => (
+  <svg viewBox="0 0 48 48" className={className} aria-hidden>
+    <rect width="48" height="48" rx="11" fill="#cf2e14" />
+    <path fill="#ffcb3d" d="M14 9h26v7H14z" />
+    <path fill="#fff4de" d="M5 19h37v8h-6c-5 1-7 5-5 8h5v5H14v-5h5c2-5-1-7-6-8-4-1-7-4-8-8z" />
+  </svg>
+)
+
 export const Logo = ({ href = '/' }: { href?: string }) => (
-  <Link href={href} className="font-poster flex min-h-11 items-center gap-2 text-xl">
-    <svg viewBox="4 9 24 15" className="h-5" aria-hidden>
-      <path fill="currentColor" d="M4 9h24v5h-4c-3 1-4 3-3 5h3v5H9v-5h3c1-3-1-4-3-5-3 0-4-2-5-5z" />
-    </svg>
-    Forge OS
+  <Link href={href} className="flex min-h-11 items-center gap-2.5" aria-label="Forge OS">
+    <Mark />
+    <span className="font-poster text-[1.7rem] font-black uppercase leading-none tracking-wide">
+      Forge<span className="text-straw"> OS</span>
+    </span>
   </Link>
 )

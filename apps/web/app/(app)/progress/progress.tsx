@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { ArrowUpRight } from 'lucide-react'
 import {
   addDays,
   PLATFORM_NAMES,
@@ -19,13 +20,15 @@ type Stats = NonNullable<ReturnType<typeof useStats>['data']>
 
 const STATES = {
   strong: { label: 'Solved', className: 'bg-ink border-ink' },
-  weak: { label: 'Needs practice', className: 'bg-ember border-ink' },
+  weak: { label: 'Needs practice', className: 'bg-flame border-ink' },
   new: { label: 'Not yet', className: 'border-ink' },
 }
 type State = keyof typeof STATES
 
 const Piece = ({ state }: { state: string }) => (
-  <span className={`h-6 w-4 shrink-0 rounded-sm border-2 ${STATES[state as State].className}`} />
+  <span
+    className={`h-7 w-4 shrink-0 rounded-md border-[3px] sm:w-6 ${STATES[state as State].className}`}
+  />
 )
 
 function TopicRow({ topic }: { topic: Topic }) {
@@ -39,6 +42,7 @@ function TopicRow({ topic }: { topic: Topic }) {
             <b className="underline-offset-4 group-open:underline">{topic.name}</b>
             <br />
             {solved} of {topic.problems.length} solved
+            {count('weak') > 0 && `, ${count('weak')} to practise`}
           </span>
           <span className="flex gap-1" aria-hidden>
             {topic.problems.map((p) => (
@@ -74,7 +78,7 @@ function advice(topics: Topic[]) {
 }
 
 const WEEKS = 14
-const HEAT = ['bg-dip', 'bg-ember', 'bg-brick', 'bg-ink']
+const HEAT = ['bg-sky/60', 'bg-straw', 'bg-flame', 'bg-red']
 
 function Calendar({ days, today }: { days: DayCount[]; today: Day }) {
   const done = new Map(days.map((d) => [d.day, d.done]))
@@ -93,7 +97,7 @@ function Calendar({ days, today }: { days: DayCount[]; today: Day }) {
             <span
               key={day}
               title={day <= today ? `${dateOf(day)}: ${count} done` : undefined}
-              className={`aspect-square rounded-sm ${day > today ? '' : HEAT[Math.min(count, 3)]} ${day === today ? 'outline-ink outline outline-2' : ''}`}
+              className={`aspect-square rounded-sm ${day > today ? '' : HEAT[Math.min(count, 3)]} ${day === today ? 'outline-ink outline outline-[3px]' : ''}`}
             />
           )
         })}
@@ -111,41 +115,116 @@ function Calendar({ days, today }: { days: DayCount[]; today: Day }) {
 
 const FACTS: Record<Platform, (stats: Stats) => [value: string | number | null, label: string][]> =
   {
-    LEETCODE: ({ solvedCount, rating, details: { easy, medium, hard } }) => [
+    LEETCODE: ({ solvedCount, rating, rank, details: { easy, medium, hard } }) => [
       [solvedCount, 'solved'],
       [`${easy} + ${medium} + ${hard}`, 'easy, medium, hard'],
       [rating, 'contest rating'],
+      [rank, 'place in the world'],
     ],
     CODEFORCES: ({ rating, maxRating, rank }) => [
       [rating, 'rating'],
       [maxRating, 'best rating'],
       [rank, 'rank'],
     ],
-    GITHUB: ({ details: { year }, streak }) => [
+    GITHUB: ({ details: { year, followers, stars }, streak }) => [
       [(year ?? 0).toLocaleString(), 'contributions in a year'],
       [streak, 'days in a row'],
+      ...(followers === undefined
+        ? []
+        : [[followers.toLocaleString(), 'followers'] as [string, string]]),
+      ...(stars === undefined ? [] : [[stars.toLocaleString(), 'stars'] as [string, string]]),
     ],
   }
+
+const PROFILE: Record<Platform, string> = {
+  LEETCODE: 'https://leetcode.com/u/',
+  CODEFORCES: 'https://codeforces.com/profile/',
+  GITHUB: 'https://github.com/',
+}
+
+/** The rating after each of the last contests. */
+function Rating({ history }: { history: number[] }) {
+  const [low, high] = [Math.min(...history), Math.max(...history)]
+  const at = (value: number, i: number) => [
+    8 + (i / (history.length - 1)) * 284,
+    82 - ((value - low) / (high - low || 1)) * 68,
+  ]
+  const [x, y] = at(history.at(-1)!, history.length - 1) as [number, number]
+  return (
+    <figure className="mt-4">
+      <svg
+        viewBox="0 0 300 90"
+        className="w-full"
+        role="img"
+        aria-label={`Rating over ${history.length} contests: lowest ${low}, highest ${high}, now ${history.at(-1)}.`}
+      >
+        <polyline
+          points={history.map((value, i) => at(value, i).join()).join(' ')}
+          fill="none"
+          stroke="#0e1c4d"
+          strokeWidth="4"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        <circle cx={x} cy={y} r="7" fill="#cf2e14" />
+      </svg>
+      <figcaption className="leading-snug">
+        Last {history.length} contests, between {low} and {high}
+      </figcaption>
+    </figure>
+  )
+}
+
+const GREENS = ['bg-sky/60', 'bg-straw', 'bg-flame', 'bg-red', 'bg-ink']
+
+/** GitHub's own calendar, half a year of it. */
+function Year({ calendar }: { calendar: string }) {
+  return (
+    <div
+      role="img"
+      aria-label="GitHub activity in the last 26 weeks"
+      className="mt-4 grid grid-flow-col grid-rows-7 gap-[3px]"
+    >
+      {[...calendar.slice(-182)].map((level, i) => (
+        <span key={i} className={`aspect-square rounded-[3px] ${GREENS[Number(level)]}`} />
+      ))}
+    </div>
+  )
+}
 
 function Site({ platform, handle }: { platform: Platform; handle: string }) {
   const query = useStats(platform)
   return (
     <li>
-      <h3 className="text-lg">{PLATFORM_NAMES[platform]}</h3>
-      <p className="break-words">{handle === 'sample' ? 'Sample numbers' : handle}</p>
+      <h3 className="text-3xl">{PLATFORM_NAMES[platform]}</h3>
+      {handle === 'sample' ? (
+        <p>Sample numbers</p>
+      ) : (
+        <a href={PROFILE[platform] + handle} target="_blank" rel="noreferrer" className="link">
+          <span className="min-w-0 break-all">{handle}</span>
+          <ArrowUpRight className="size-4 shrink-0" aria-hidden />
+        </a>
+      )}
       <Loaded query={query}>
         {(stats) => (
           <>
-            <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-2">
+            <dl className="mt-3 grid grid-cols-2 gap-4">
               {FACTS[platform](stats).map(([value, label]) => (
                 <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
                   <dt className="leading-snug">{label}</dt>
-                  <dd className="font-poster break-words text-xl leading-tight">
+                  <dd className="font-poster break-words text-3xl font-black leading-tight">
                     {value ?? 'None yet'}
                   </dd>
                 </div>
               ))}
             </dl>
+            {stats.details.history && stats.details.history.length > 1 && (
+              <Rating history={stats.details.history} />
+            )}
+            {stats.details.calendar && <Year calendar={stats.details.calendar} />}
+            {Boolean(stats.details.languages?.length) && (
+              <p className="mt-3">Mostly writes {stats.details.languages!.join(', ')}.</p>
+            )}
             {stats.old && (
               <p className="mt-2">
                 {PLATFORM_NAMES[platform]} did not answer. These numbers are from{' '}
@@ -171,18 +250,19 @@ export function Progress() {
           const solved = all.filter((p) => p.state !== 'new').length
           return (
             <>
-              <h1 className="text-3xl sm:text-4xl">
+              <h1 className="title">
                 {solved} of {all.length} problems solved
               </h1>
-              <p className="mb-6 mt-3 max-w-xl text-lg">
+              <p className="mb-7 mt-3 max-w-xl text-lg">
                 {advice(topics) ??
                   (solved
                     ? 'You are strong in everything you tried so far.'
                     : 'These are the topics interviews ask about. They fill up as you practise.')}
               </p>
-              <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
-                <section>
-                  <p className="mb-3 flex flex-wrap gap-x-5 gap-y-1" aria-hidden>
+              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25rem]">
+                <section className="tile">
+                  <h2 className="mb-3 text-4xl">12 topics</h2>
+                  <p className="mb-2 flex flex-wrap gap-x-5 gap-y-1" aria-hidden>
                     {Object.entries(STATES).map(([state, { label }]) => (
                       <span key={state} className="flex items-center gap-2">
                         <Piece state={state} /> {label}
@@ -195,10 +275,10 @@ export function Progress() {
                     ))}
                   </ul>
                 </section>
-                <div className="space-y-12">
-                  <section>
-                    <h2 className="mb-3 text-2xl">
-                      {streak.current ? `${plural(streak.current, 'day')} on fire` : 'Your days'}
+                <div className="grid min-w-0 gap-6">
+                  <section className="tile">
+                    <h2 className="mb-4 text-4xl">
+                      {streak.current ? `${plural(streak.current, 'day')} in a row` : 'Your days'}
                     </h2>
                     <Calendar days={days} today={day} />
                     <p className="mt-3">
@@ -209,8 +289,8 @@ export function Progress() {
                         : 'You finished your whole plan.'}
                     </p>
                   </section>
-                  <section>
-                    <h2 className="mb-3 text-2xl">Your coding sites</h2>
+                  <section className="tile">
+                    <h2 className="mb-3 text-4xl">Your coding sites</h2>
                     {accounts && accounts.length > 0 && (
                       <ul className="rows">
                         {accounts.map((account) => (
@@ -224,7 +304,7 @@ export function Progress() {
                           Add your LeetCode name and Forge OS notices what you solve there.
                           Codeforces and GitHub show your numbers here.
                         </p>
-                        <Link href="/settings" className="button-ink mt-4">
+                        <Link href="/settings" className="button-red mt-4">
                           Add a site
                         </Link>
                       </>

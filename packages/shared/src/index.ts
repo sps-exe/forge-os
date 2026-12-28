@@ -1,5 +1,6 @@
 export * from './days'
 export * from './forge'
+export * from './goals'
 export * from './memory-store'
 export * from './plan'
 export * from './problems'

@@ -29,6 +29,8 @@ const planBody = z.object({
   timezone: z.string().refine(isTimezone, 'Choose a time zone from the list.').optional(),
   interviewOn: z.string().refine(isDay, 'Choose a date.').nullable().optional(),
   startRound: z.number().int().min(1).max(3).optional(),
+  displayName: text(40).optional(),
+  bio: text(280).optional(),
 })
 const taskBody = z.object({
   title: filled(120, 'Write what you want to do.'),
@@ -110,6 +112,8 @@ export async function handle(forge: Forge, method: string, path: string, body?: 
     case 'DELETE accounts':
       return forge.disconnect(check(platformBody, body).platform)
 
+    case 'GET goals':
+      return forge.goals()
     case 'GET progress':
       return forge.progress()
   }

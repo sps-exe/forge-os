@@ -4,8 +4,15 @@ import { PROBLEMS, type Problem } from './problems'
 /** Days until the next review. Forgetting a card sends it back to the first step. */
 export const REVIEW_STEPS = [1, 3, 7, 14, 30]
 
+/** A problem solved without help can wait a little longer for its first review. */
+export const firstInterval = (confident: boolean) => (confident ? 3 : 1)
+
 export const nextInterval = (current: number, remembered: boolean) =>
   remembered ? (REVIEW_STEPS.find((step) => step > current) ?? 30) : 1
+
+/** 1 right after a review, 0 on the day the card comes back. Shown as the colour of cooling iron. */
+export const heatOf = (daysLeft: number, intervalDays: number) =>
+  Math.min(1, Math.max(0, daysLeft / Math.max(1, intervalDays)))
 
 export const MOST_A_DAY = 3
 

@@ -56,9 +56,12 @@ export function memoryStore(
     days: async () => {
       const days = new Map<Day, DayCount>()
       for (const task of load().tasks) {
-        const count = days.get(task.day) ?? { day: task.day, done: 0, total: 0 }
+        const count = days.get(task.day) ?? { day: task.day, done: 0, problems: 0, total: 0 }
         count.total += 1
-        if (task.status === 'COMPLETED') count.done += 1
+        if (task.status === 'COMPLETED') {
+          count.done += 1
+          if (task.type === 'LEETCODE_DAILY') count.problems += 1
+        }
         days.set(task.day, count)
       }
       return [...days.values()]

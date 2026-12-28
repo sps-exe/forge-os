@@ -13,6 +13,8 @@ function browserStore() {
       timezone: 'UTC',
       interviewOn: null,
       startRound: null,
+      displayName: null,
+      bio: null,
     },
     accounts: [],
     tasks: [],

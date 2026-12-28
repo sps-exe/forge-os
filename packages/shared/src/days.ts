@@ -44,33 +44,59 @@ export interface Streak {
   atRisk: boolean
 }
 
-/**
- * Counts days with practice. One missed day is forgiven as a rest day, but not again within a week.
- * An empty today never ends the streak, because the day is not over yet.
- */
-export function streakOf(active: Day[], today: Day): Streak {
-  let run = 0
-  let best = 0
-  let previous: Day | null = null
+/** How long the streak was on each day with practice, and which missed days were forgiven. */
+export function runsOf(active: Day[], today: Day) {
+  const runs: { day: Day; run: number }[] = []
+  const rests: Day[] = []
   let rest: Day | null = null
 
   const canRest = (day: Day): boolean => !rest || daysBetween(rest, day) >= 7
 
   for (const day of [...new Set(active)].filter((d) => d <= today).sort()) {
+    const last = runs.at(-1)
     const missed: Day = addDays(day, -1)
-    if (previous && addDays(previous, 1) === day) run += 1
-    else if (previous && addDays(previous, 2) === day && canRest(missed)) {
-      run += 1
+    let run = 1
+    if (last && addDays(last.day, 1) === day) run = last.run + 1
+    else if (last && addDays(last.day, 2) === day && canRest(missed)) {
+      run = last.run + 1
       rest = missed
-    } else {
-      run = 1
-      rest = null
-    }
-    best = Math.max(best, run)
-    previous = day
+      rests.push(missed)
+    } else rest = null
+    runs.push({ day, run })
   }
 
-  const gap = previous ? daysBetween(previous, today) : Infinity
-  const atRisk = gap === 2 && canRest(addDays(today, -1))
-  return { current: gap <= 1 || atRisk ? run : 0, best, atRisk }
+  const last = runs.at(-1)
+  const atRisk = Boolean(last && daysBetween(last.day, today) === 2 && canRest(addDays(today, -1)))
+  if (atRisk) rests.push(addDays(today, -1))
+  return { runs, rests, atRisk }
+}
+
+/**
+ * Counts days with practice. One missed day is forgiven as a rest day, but not again within a week.
+ * An empty today never ends the streak, because the day is not over yet.
+ */
+export function streakOf(active: Day[], today: Day): Streak {
+  const { runs, atRisk } = runsOf(active, today)
+  const last = runs.at(-1)
+  const alive = last && (daysBetween(last.day, today) <= 1 || atRisk)
+  return { current: alive ? last.run : 0, best: Math.max(0, ...runs.map((r) => r.run)), atRisk }
+}
+
+export type LinkState = 'link' | 'rest' | 'gap' | 'today' | 'before'
+
+/** The last days as links of a chain, oldest first. */
+export function chainOf(
+  active: Day[],
+  today: Day,
+  count: number,
+): { day: Day; state: LinkState }[] {
+  const { runs, rests } = runsOf(active, today)
+  const first = runs[0]?.day ?? today
+  return Array.from({ length: count }, (_, i) => {
+    const day = addDays(today, i - count + 1)
+    if (runs.some((r) => r.day === day)) return { day, state: 'link' }
+    if (day === today) return { day, state: 'today' }
+    if (day < first) return { day, state: 'before' }
+    return { day, state: rests.includes(day) ? 'rest' : 'gap' }
+  })
 }

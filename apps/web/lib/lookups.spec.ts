@@ -76,7 +76,10 @@ describe('GitHub calendar', () => {
     '<h2>\n 1,204\n contributions\n in the last year</h2>'
 
   it('counts the current run, and an empty last day does not end it', () => {
-    expect(readContributions(page([1, 0, 2, 1]))).toEqual({ streak: 2, details: { year: 1204 } })
+    expect(readContributions(page([1, 0, 2, 1]))).toEqual({
+      streak: 2,
+      details: { year: 1204, calendar: '1021' },
+    })
     expect(readContributions(page([1, 0, 2, 1, 0]))).toMatchObject({ streak: 2 })
     expect(readContributions(page([1, 1, 0, 0]))).toMatchObject({ streak: 0 })
   })

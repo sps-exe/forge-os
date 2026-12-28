@@ -37,6 +37,8 @@ export const emptyState = (timezone: string): MemoryState => ({
     timezone,
     interviewOn: null,
     startRound: null,
+    displayName: null,
+    bio: null,
   },
   accounts: [],
   tasks: [],
@@ -135,7 +137,8 @@ function save(state: MemoryState) {
 function load(): MemoryState {
   try {
     const saved = localStorage.getItem(KEY)
-    if (saved) inMemory = JSON.parse(saved)
+    const state = saved && JSON.parse(saved)
+    if (state?.profile && Array.isArray(state.tasks)) inMemory = state
   } catch {
     // Unreadable data is replaced with a new sample below.
   }

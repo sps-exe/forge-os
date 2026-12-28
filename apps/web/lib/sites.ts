@@ -57,25 +57,31 @@ export async function askCodeforces<T>(path: string): Promise<T | null> {
   throw new Error(json.comment)
 }
 
+/** Contests shown in a rating chart. */
+const HISTORY = 40
+
 async function leetcode(username: string) {
-  const { matchedUser, userContestRanking, recentAcSubmissionList } = await askLeetCode<{
-    matchedUser: {
-      username: string
-      submitStatsGlobal: { acSubmissionNum: { difficulty: string; count: number }[] }
-    } | null
-    userContestRanking: { rating: number } | null
-    recentAcSubmissionList: { titleSlug: string }[] | null
-  }>(
-    `query ($username: String!) {
+  const { matchedUser, userContestRanking, userContestRankingHistory, recentAcSubmissionList } =
+    await askLeetCode<{
+      matchedUser: {
+        username: string
+        submitStatsGlobal: { acSubmissionNum: { difficulty: string; count: number }[] }
+      } | null
+      userContestRanking: { rating: number; globalRanking: number } | null
+      userContestRankingHistory: { attended: boolean; rating: number }[] | null
+      recentAcSubmissionList: { titleSlug: string }[] | null
+    }>(
+      `query ($username: String!) {
       matchedUser(username: $username) {
         username
         submitStatsGlobal { acSubmissionNum { difficulty count } }
       }
-      userContestRanking(username: $username) { rating }
+      userContestRanking(username: $username) { rating globalRanking }
+      userContestRankingHistory(username: $username) { attended rating }
       recentAcSubmissionList(username: $username, limit: 20) { titleSlug }
     }`,
-    { username },
-  )
+      { username },
+    )
   if (!matchedUser) return null
   const { acSubmissionNum } = matchedUser.submitStatsGlobal
   const solved = (level: string) => acSubmissionNum.find((c) => c.difficulty === level)?.count ?? 0
@@ -83,18 +89,30 @@ async function leetcode(username: string) {
     handle: matchedUser.username,
     solvedCount: solved('All'),
     rating: userContestRanking ? Math.round(userContestRanking.rating) : null,
+    rank: userContestRanking?.globalRanking
+      ? `#${userContestRanking.globalRanking.toLocaleString('en')}`
+      : null,
     details: {
       easy: solved('Easy'),
       medium: solved('Medium'),
       hard: solved('Hard'),
       recent: [...new Set(recentAcSubmissionList?.map((s) => s.titleSlug))],
+      history: (userContestRankingHistory ?? [])
+        .filter((c) => c.attended)
+        .slice(-HISTORY)
+        .map((c) => Math.round(c.rating)),
     },
   }
 }
 
 async function codeforces(handle: string) {
   type User = { handle: string; rating?: number; maxRating?: number; rank?: string }
-  const users = await askCodeforces<User[]>(`user.info?handles=${encodeURIComponent(handle)}`)
+  const name = encodeURIComponent(handle)
+  const [users, contests] = await Promise.all([
+    askCodeforces<User[]>(`user.info?handles=${name}`),
+    // The chart is an extra. Without it, the numbers are still worth showing.
+    askCodeforces<{ newRating: number }[]>(`user.rating?handle=${name}`).catch(() => null),
+  ])
   const user = users?.[0]
   if (!user) return null
   return {
@@ -102,29 +120,64 @@ async function codeforces(handle: string) {
     rating: user.rating ?? null,
     maxRating: user.maxRating ?? null,
     rank: user.rank ?? null,
+    details: { history: (contests ?? []).slice(-HISTORY).map((c) => c.newRating) },
   }
+}
+
+export async function askGitHub<T>(path: string): Promise<T> {
+  const res = await get(`https://api.github.com/${path}`, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'forge-os' },
+    next: { revalidate: 3600 },
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json()
 }
 
 /** GitHub's API needs a token for contributions, so this reads the public profile calendar. */
 async function github(handle: string) {
-  const res = await get(`https://github.com/users/${encodeURIComponent(handle)}/contributions`)
+  const name = encodeURIComponent(handle)
+  const [res, user, repos] = await Promise.all([
+    get(`https://github.com/users/${name}/contributions`),
+    // Without a token GitHub answers 60 of these an hour, so they are extras.
+    askGitHub<{ followers: number }>(`users/${name}`).catch(() => null),
+    askGitHub<{ stargazers_count: number; language: string | null; fork: boolean }[]>(
+      `users/${name}/repos?per_page=100&sort=pushed`,
+    ).catch(() => null),
+  ])
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return readContributions(await res.text())
+  const { streak, details } = readContributions(await res.text())
+  const own = repos?.filter((r) => !r.fork)
+  const count = new Map<string, number>()
+  for (const { language } of own ?? [])
+    if (language) count.set(language, (count.get(language) ?? 0) + 1)
+  return {
+    streak,
+    details: {
+      ...details,
+      followers: user?.followers,
+      stars: own?.reduce((sum, r) => sum + r.stargazers_count, 0),
+      languages: [...count]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([language]) => language),
+    },
+  }
 }
 
 export function readContributions(html: string) {
   const total = html.match(/([\d,]+)\s+contributions?\s+in the last year/)?.[1]
   const days = [...html.matchAll(/data-date="([\d-]+)"[^>]*data-level="(\d)"/g)]
-    .map(([, day, level]) => ({ day: day!, active: level !== '0' }))
+    .map(([, day, level]) => ({ day: day!, level: level!, active: level !== '0' }))
     .sort((a, b) => a.day.localeCompare(b.day))
   if (!total || !days.length) throw new Error('The contributions page has changed')
+  const calendar = days.map((d) => d.level).join('')
   // GitHub counts every day, so rest days end this streak. An empty last day is not over yet.
   const reversed = days.reverse()
   if (!reversed[0]!.active) reversed.shift()
   const end = reversed.findIndex((d) => !d.active)
   return {
     streak: end === -1 ? reversed.length : end,
-    details: { year: Number(total.replaceAll(',', '')) },
+    details: { year: Number(total.replaceAll(',', '')), calendar },
   }
 }

@@ -5,8 +5,8 @@ import { PaceTrack } from '@/components/pace-track'
 type Data = Extract<Answer<'tasks'>, { ready: true }>
 
 const LOOK = {
-  solved: 'border-ink bg-ink text-page',
-  this: 'border-ink bg-ember font-bold',
+  solved: 'border-ink bg-ink text-chalk',
+  this: 'border-ink bg-red text-chalk font-bold',
   waiting: 'border-ink',
 }
 
@@ -19,14 +19,14 @@ export function Why({ data, startRound }: { data: Data; startRound: number }) {
   const solved = reason.line.filter((l) => l.state === 'solved').length
 
   return (
-    <section className="border-ink border-t-4 pt-8" aria-labelledby="why">
-      <h2 id="why" className="text-2xl sm:text-3xl">
+    <section className="tile" aria-labelledby="why">
+      <h2 id="why" className="text-4xl sm:text-5xl">
         How your plan is made
       </h2>
 
       <div className="mt-6 grid gap-10 lg:grid-cols-2 lg:gap-14">
         <div>
-          <h3 className="text-xl">Why {problem.title}?</h3>
+          <h3 className="text-2xl">Why {problem.title}?</h3>
           <p className="mt-2 max-w-2xl">
             Your plan takes one problem from each of the 12 topics, then starts over with harder
             ones, so you never go weeks without a topic.{' '}
@@ -39,7 +39,7 @@ export function Why({ data, startRound }: { data: Data; startRound: number }) {
             {reason.line.map(({ topic, state }) => (
               <li
                 key={topic}
-                className={`flex items-center gap-1.5 rounded-md border-2 px-2.5 py-1 leading-snug ${LOOK[state as keyof typeof LOOK]}`}
+                className={`flex items-center gap-1.5 rounded-lg border-[3px] px-2.5 py-1 leading-snug ${LOOK[state as keyof typeof LOOK]}`}
               >
                 {state === 'solved' && (
                   <Check className="size-4" strokeWidth={3} aria-label="Solved:" />
@@ -57,10 +57,14 @@ export function Why({ data, startRound }: { data: Data; startRound: number }) {
           )}
         </div>
         <div>
-          <h3 className="mb-2 text-xl">Why this many a day?</h3>
+          <h3 className="mb-2 text-2xl">Why this many a day?</h3>
           <PaceTrack pace={data.pace} today={data.day} />
         </div>
       </div>
+      <p className="mt-8 max-w-3xl">
+        <b>Without a plan</b> you would keep solving the topics you like. The interview asks about
+        the other ones.
+      </p>
     </section>
   )
 }

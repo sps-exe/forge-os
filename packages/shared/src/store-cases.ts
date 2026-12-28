@@ -77,6 +77,14 @@ export function storeCases(newStore: () => Promise<Store>) {
     expect(arrays.problems[0]).toMatchObject({ slug: 'two-sum', state: 'weak' })
   })
 
+  it('brings a card back on the promised day when the clocks change', async () => {
+    const { forge, clock, problem } = await start({ timezone: 'Europe/Berlin' })
+    // 23:30 on the evening before the day that only has 23 hours.
+    clock.now = new Date('2027-03-27T22:30:00Z')
+    await forge.solve((await problem()).id, false)
+    expect((await forge.cards()).later[0]!.dueDay).toBe('2027-03-28')
+  })
+
   it('keeps the streak over one missed day and ends it after two', async () => {
     const { forge, problem, today, nextDay } = await start()
     await forge.solve((await problem()).id, true)
@@ -93,7 +101,9 @@ export function storeCases(newStore: () => Promise<Store>) {
     const { forge, problem, today } = await start()
     const { id } = await problem()
     await forge.solve(id, true)
+    expect(await forge.goals()).toMatchObject({ xp: 25, xpToday: 25, level: 1 })
     await forge.moveTask(id, 'PENDING')
+    expect((await forge.goals()).xp).toBe(0)
     expect((await today()).streak.current).toBe(0)
     expect((await forge.cards()).later).toHaveLength(0)
     expect((await problem()).title).toBe('Two Sum')
@@ -170,6 +180,19 @@ export function storeCases(newStore: () => Promise<Store>) {
     await handle(forge, 'POST', 'tasks', { title: 'a\0b' })
     expect((await today()).tasks.at(-1)?.title).toBe('ab')
     await handle(forge, 'DELETE', 'cards', { id: 'x\0' })
+  })
+
+  it('keeps the name and the goal of a person', async () => {
+    const { forge } = await start()
+    await handle(forge, 'PATCH', 'me', { displayName: ' Asha ', bio: 'A first job' })
+    expect(await forge.me()).toMatchObject({
+      displayName: 'Asha',
+      bio: 'A first job',
+      startRound: 1,
+    })
+    await expect(handle(forge, 'PATCH', 'me', { displayName: 'x'.repeat(41) })).rejects.toThrow(
+      '40',
+    )
   })
 
   it('refuses tasks from another day', async () => {

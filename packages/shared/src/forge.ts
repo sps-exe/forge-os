@@ -1,5 +1,6 @@
-import { addDays, dayIn, streakOf, weekStart, type Day } from './days'
-import { nextInterval, paceOf, problemsLeft, questionFor, reasonFor } from './plan'
+import { addDays, chainOf, dayIn, streakOf, type Day } from './days'
+import { goalsOf } from './goals'
+import { firstInterval, nextInterval, paceOf, problemsLeft, questionFor, reasonFor } from './plan'
 import { problemAt, PROBLEMS, problemUrl, type Problem } from './problems'
 import {
   ForgeError,
@@ -18,6 +19,7 @@ const STATS_FRESH_MS = 2 * 60 * 1000
 const MAX_OWN_TASKS = 10
 const MAX_PROBLEMS_A_DAY = 10
 const MAX_CARDS = 500
+const CHAIN_DAYS = 14
 const ORDER = ['REVISION', 'LEETCODE_DAILY', 'INTERVIEW_QUESTION']
 const placeOf = (task: Task) =>
   ORDER.includes(task.type) ? ORDER.indexOf(task.type) : ORDER.length
@@ -120,7 +122,6 @@ export class Forge {
       this.cards(),
     ])
     const recent = accounts.find((a) => a.platform === 'LEETCODE')?.stats?.details.recent ?? []
-    const monday = weekStart(day)
     return {
       day,
       ready: true as const,
@@ -144,10 +145,7 @@ export class Forge {
           }
         }),
       streak: streakOf(activeDays(days), day),
-      week: Array.from({ length: 7 }, (_, i) => {
-        const date = addDays(monday, i)
-        return { day: date, active: days.some((d) => d.day === date && d.done > 0) }
-      }),
+      chain: chainOf(activeDays(days), day, CHAIN_DAYS),
     }
   }
 
@@ -207,7 +205,7 @@ export class Forge {
     const problem = problemAt(task.url)
     if (!problem) throw new ForgeError(400, 'This task is not a problem from the plan.')
     if (task.status === 'COMPLETED') return
-    const intervalDays = confident ? 3 : 1
+    const intervalDays = firstInterval(confident)
     await this.store.saveSolved([{ slug: problem.slug, confident }])
     if (!(await this.store.cards()).some((c) => problemAt(c.solutionUrl)?.slug === problem.slug))
       await this.store.addCard({
@@ -217,7 +215,7 @@ export class Forge {
         difficulty: problem.level,
         notes: notes || null,
         solutionUrl: problemUrl(problem.slug),
-        nextReviewAt: this.inDays(intervalDays),
+        nextReviewAt: await this.inDays(intervalDays),
         intervalDays,
         reviewCount: 0,
       })
@@ -277,7 +275,7 @@ export class Forge {
       difficulty: input.difficulty,
       notes: input.notes || null,
       solutionUrl: input.solutionUrl || null,
-      nextReviewAt: this.inDays(1),
+      nextReviewAt: await this.inDays(1),
       intervalDays: 1,
       reviewCount: 0,
     })
@@ -295,7 +293,7 @@ export class Forge {
       ...card,
       intervalDays,
       reviewCount: card.reviewCount + 1,
-      nextReviewAt: this.inDays(intervalDays),
+      nextReviewAt: await this.inDays(intervalDays),
     })
     const problem = problemAt(card.solutionUrl)
     if (problem) await this.store.saveSolved([{ slug: problem.slug, confident: remembered }])
@@ -371,8 +369,23 @@ export class Forge {
     return { day, days, topics, pace, streak: streakOf(activeDays(days), day) }
   }
 
-  private inDays(count: number) {
-    return new Date(this.now().getTime() + count * 864e5).toISOString()
+  /** Experience, weekly goals and badges. Worked out from what was really done, never stored. */
+  async goals() {
+    const { day } = await this.today()
+    const [days, accounts] = await Promise.all([this.store.days(), this.store.accounts()])
+    return goalsOf(days, accounts, day)
+  }
+
+  /** This time of day, `count` days from now. */
+  private async inDays(count: number) {
+    const { profile, day } = await this.today()
+    const target = addDays(day, count)
+    const at = this.now().getTime() + count * 864e5
+    // Around a clock change a day has 23 or 25 hours, which could land on the day before or after.
+    const right = [0, -2, 2]
+      .map((hours) => new Date(at + hours * 36e5))
+      .find((date) => dayIn(profile.timezone, date) === target)
+    return (right ?? new Date(at)).toISOString()
   }
 }
 
