@@ -465,7 +465,7 @@ export function startSmithy(canvas: HTMLCanvasElement, first: SmithyState, calm:
     const aside = ease(range(flight, 0, 0.22))
     const stand = {
       x: Math.min(width - 40 * unit, anvilX() + 262 * unit),
-      y: floorY() - 232 * unit,
+      y: floorY() - 264 * unit,
     }
     ctx.save()
     ctx.translate(
@@ -517,7 +517,7 @@ export function startSmithy(canvas: HTMLCanvasElement, first: SmithyState, calm:
   function drawFurnace() {
     const x = anvilX()
     const base = floorY()
-    const wide = Math.min(560 * unit, room() - 8)
+    const wide = Math.min(720 * unit, room() - 8)
     const tall = base - chainBottom - 8
     const arch = (w: number, h: number) => {
       const path = new Path2D()
@@ -530,7 +530,7 @@ export function startSmithy(canvas: HTMLCanvasElement, first: SmithyState, calm:
       return path
     }
     const outer = arch(wide, tall)
-    const mouth = arch(wide * 0.76, tall * 0.8)
+    const mouth = arch(wide * 0.8, tall * 0.82)
     ctx.fillStyle = COLORS.red
     ctx.fill(outer)
     ctx.save()
@@ -552,8 +552,8 @@ export function startSmithy(canvas: HTMLCanvasElement, first: SmithyState, calm:
 
     ctx.save()
     ctx.clip(mouth)
-    const span = wide * 0.76
-    const height = tall * 0.8 * (0.24 + 0.72 * shown + 0.08 * warmth)
+    const span = wide * 0.8
+    const height = tall * 0.82 * (0.42 + 0.52 * shown + 0.06 * warmth)
     ;(
       [
         [COLORS.red, 1, 0],
@@ -561,14 +561,14 @@ export function startSmithy(canvas: HTMLCanvasElement, first: SmithyState, calm:
         [COLORS.straw, 0.44, 3.8],
       ] as const
     ).forEach(([color, part, turn]) => {
-      const tongues = 7
+      const tongues = 9
       const step = span / tongues
       ctx.beginPath()
       ctx.moveTo(x - span / 2, base)
       ctx.lineTo(x - span / 2, base - height * part * 0.3)
       for (let i = 0; i < tongues; i += 1) {
         const left = x - span / 2 + i * step
-        const middle = 1 - (Math.abs(i - 3) / 3) * 0.45
+        const middle = 1 - (Math.abs(i - 4) / 4) * 0.45
         const flicker = 0.78 + 0.22 * Math.sin(clock * (5 + (i % 3)) + i * 2.3 + turn)
         const peak = base - height * part * middle * flicker
         const sway = Math.sin(clock * 3 + i + turn) * step * 0.3
@@ -785,7 +785,8 @@ export function startSmithy(canvas: HTMLCanvasElement, first: SmithyState, calm:
   canvas.addEventListener('pointercancel', up)
   const sizes = new ResizeObserver(resize)
   sizes.observe(canvas)
-  const seen = new IntersectionObserver(([entry]) => run(Boolean(entry?.isIntersecting)))
+  // Several changes can arrive at once after a fast scroll, and only the last one is true now.
+  const seen = new IntersectionObserver((entries) => run(Boolean(entries.at(-1)?.isIntersecting)))
   seen.observe(canvas)
   resize()
 

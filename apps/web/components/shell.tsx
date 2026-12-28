@@ -17,7 +17,7 @@ function TrialBar({ kind }: { kind?: string }) {
   const sample = kind === 'sample'
   return (
     <div className="on-light bg-chalk text-ink">
-      <div className="wrap flex flex-wrap items-center justify-between gap-x-4 leading-snug">
+      <div className="wrap flex flex-wrap items-center justify-between gap-x-2 leading-snug sm:gap-x-4">
         <p>
           {sample ? (
             <>
@@ -30,7 +30,7 @@ function TrialBar({ kind }: { kind?: string }) {
             </>
           )}
         </p>
-        <span className="flex gap-x-5">
+        <span className="flex gap-x-3 sm:gap-x-5">
           {sample && (
             <Link
               href="/today"
