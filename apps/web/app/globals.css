@@ -250,3 +250,16 @@
   border-radius: 12px;
   background: theme('colors.red');
 }
+
+/* Scroll movement. Plain CSS: it stays still for anyone who has animations switched off, and in browsers without it. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    html, body { overflow-x: clip; }
+    body::after { content: ''; position: fixed; z-index: 60; pointer-events: none; top: 0; left: 0; height: 7px; width: 100%; transform-origin: left; background: #14110f; animation: scroll-mark linear both; animation-timeline: scroll(root); }
+    section ~ section > * > :nth-child(odd) { animation: scroll-stamp linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+    section ~ section > * > :nth-child(even) { animation: scroll-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+  }
+}
+@keyframes scroll-mark { from { transform: scaleX(0); } }
+@keyframes scroll-stamp { from { opacity: 0; scale: 1.2; rotate: -2deg; } }
+@keyframes scroll-rise { from { opacity: 0; translate: 0 80px; } }
