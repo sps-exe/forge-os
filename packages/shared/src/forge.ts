@@ -1,5 +1,6 @@
-import { addDays, dayIn, streakOf, weekStart, type Day } from './days'
-import { nextInterval, paceOf, problemsLeft, questionFor, reasonFor } from './plan'
+import { addDays, chainOf, dayIn, streakOf, type Day } from './days'
+import { goalsOf } from './goals'
+import { firstInterval, nextInterval, paceOf, problemsLeft, questionFor, reasonFor } from './plan'
 import { problemAt, PROBLEMS, problemUrl, type Problem } from './problems'
 import {
   ForgeError,
@@ -18,6 +19,8 @@ const STATS_FRESH_MS = 2 * 60 * 1000
 const MAX_OWN_TASKS = 10
 const MAX_PROBLEMS_A_DAY = 10
 const MAX_CARDS = 500
+const CHAIN_DAYS = 14
+const HISTORY_DAYS = 7
 const ORDER = ['REVISION', 'LEETCODE_DAILY', 'INTERVIEW_QUESTION']
 const placeOf = (task: Task) =>
   ORDER.includes(task.type) ? ORDER.indexOf(task.type) : ORDER.length
@@ -41,10 +44,42 @@ export class Forge {
   }
 
   async savePlan(plan: Partial<Plan>) {
-    const { day } = await this.today()
-    if (plan.interviewOn && plan.interviewOn <= day)
+    const { profile, day } = await this.today()
+    const date = plan.interviewOn
+    // Saving again on the day of the interview must not be refused, or the date gets lost.
+    if (date && (date < day || (date === day && date !== profile.interviewOn)))
       throw new ForgeError(400, 'Choose a day after today for the interview.')
     await this.store.savePlan(plan)
+    const changed =
+      (plan.startRound !== undefined && plan.startRound !== profile.startRound) ||
+      (date !== undefined && date !== profile.interviewOn)
+    if (changed && profile.startRound !== null) await this.replan()
+  }
+
+  /** Makes today's open problems fit a plan that has just changed. */
+  private async replan() {
+    const { profile, day } = await this.today()
+    const { left, pace } = await this.plan(profile, day)
+    const problems = (await this.store.tasks(day)).filter(problemOf)
+    let extra = problems.length - pace.perDay
+    const open: Task[] = []
+    for (const task of [...problems].reverse()) {
+      if (task.status !== 'PENDING') continue
+      if (extra > 0) {
+        extra -= 1
+        await this.store.removeTask(task.id)
+      } else open.unshift(task)
+    }
+    const used = new Set(
+      problems.filter((t) => t.status !== 'PENDING').map((t) => problemOf(t)!.slug),
+    )
+    for (const task of open) {
+      const next = left.find((p) => !used.has(p.slug))
+      if (!next) await this.store.removeTask(task.id)
+      else if (next.slug !== problemOf(task)!.slug)
+        await this.store.replaceTask(task.id, next.title, problemUrl(next.slug))
+      if (next) used.add(next.slug)
+    }
   }
 
   async deleteEverything() {
@@ -57,13 +92,16 @@ export class Forge {
     const slugs = new Set(solved.map((s) => s.slug))
     const left = problemsLeft(slugs, startRound)
     const doneToday = tasks.filter(
-      (t) => t.status === 'COMPLETED' && (problemAt(t.url)?.round ?? 0) >= startRound,
+      (t) => t.status === 'COMPLETED' && (problemOf(t)?.round ?? 0) >= startRound,
     ).length
     return { solved, slugs, left, pace: paceOf(left.length, profile.interviewOn, day, doneToday) }
   }
 
   /** Fixed ids mean that two tabs opening at the same moment cannot create a task twice. */
-  private newProblem(owner: string, day: Day, number: number, problem: Problem): Task {
+  private newProblem(owner: string, day: Day, taken: Task[], problem: Problem): Task {
+    // Replanning can remove one from the middle, so counting them would reuse a number.
+    let number = 1
+    while (taken.some((t) => t.id === `${owner}-${day}-problem-${number}`)) number += 1
     return {
       id: `${owner}-${day}-problem-${number}`,
       type: 'LEETCODE_DAILY',
@@ -78,10 +116,10 @@ export class Forge {
     const has = (type: Task['type']) => saved.filter((t) => t.type === type)
     const added: Task[] = []
 
-    const problems = has('LEETCODE_DAILY').filter((t) => problemAt(t.url))
-    const free = left.filter((p) => !problems.some((t) => problemAt(t.url)?.slug === p.slug))
-    for (let number = problems.length + 1; number <= perDay && free.length; number += 1)
-      added.push(this.newProblem(owner, day, number, free.shift()!))
+    const problems = saved.filter(problemOf)
+    const free = left.filter((p) => !problems.some((t) => problemOf(t)!.slug === p.slug))
+    for (let count = problems.length; count < perDay && free.length; count += 1)
+      added.push(this.newProblem(owner, day, [...saved, ...added], free.shift()!))
 
     const { due } = await this.cards()
     const [review] = has('REVISION')
@@ -120,7 +158,6 @@ export class Forge {
       this.cards(),
     ])
     const recent = accounts.find((a) => a.platform === 'LEETCODE')?.stats?.details.recent ?? []
-    const monday = weekStart(day)
     return {
       day,
       ready: true as const,
@@ -129,12 +166,12 @@ export class Forge {
         .filter((t) => {
           if (t.status !== 'PENDING') return true
           // The first version of the app had a daily LeetCode task without a problem in it.
-          if (t.type === 'LEETCODE_DAILY') return problemAt(t.url)
+          if (t.type === 'LEETCODE_DAILY') return problemOf(t)
           return t.type !== 'REVISION' || due.length
         })
         .sort((a, b) => placeOf(a) - placeOf(b))
         .map((task) => {
-          const problem = problemAt(task.url)
+          const problem = problemOf(task)
           return {
             ...task,
             url: safeUrl(task.url),
@@ -143,11 +180,8 @@ export class Forge {
             seenOnLeetCode: Boolean(problem && recent.includes(problem.slug)),
           }
         }),
-      streak: streakOf(activeDays(days), day),
-      week: Array.from({ length: 7 }, (_, i) => {
-        const date = addDays(monday, i)
-        return { day: date, active: days.some((d) => d.day === date && d.done > 0) }
-      }),
+      streak: streakOf(activeDays(days), latestDay(days, day)),
+      chain: chainOf(activeDays(days), day, CHAIN_DAYS),
     }
   }
 
@@ -162,36 +196,41 @@ export class Forge {
     const own = (await this.store.tasks(day)).filter((t) => t.type === 'CUSTOM')
     if (own.length >= MAX_OWN_TASKS)
       throw new ForgeError(409, `You can add up to ${MAX_OWN_TASKS} tasks a day.`)
+    const id = crypto.randomUUID()
     await this.store.addTasks(day, [
-      {
-        id: crypto.randomUUID(),
-        type: 'CUSTOM',
-        title: input.title,
-        url: input.url || null,
-        status: 'PENDING',
-      },
+      { id, type: 'CUSTOM', title: input.title, url: input.url || null, status: 'PENDING' },
     ])
+    // Many requests can pass the check above at once, so each one counts again after saving. In such
+    // a burst a few too many may be taken back, but the limit is never passed.
+    const saved = (await this.store.tasks(day)).filter((t) => t.type === 'CUSTOM')
+    if (saved.length > MAX_OWN_TASKS) {
+      await this.store.removeTask(id)
+      throw new ForgeError(409, `You can add up to ${MAX_OWN_TASKS} tasks a day.`)
+    }
   }
 
   async anotherProblem() {
     const { profile, day } = await this.today()
-    const { left } = await this.plan(profile, day)
-    const today = (await this.store.tasks(day)).filter((t) => problemAt(t.url))
+    const { left, pace } = await this.plan(profile, day)
+    if (pace.daysLeft === 0)
+      throw new ForgeError(409, 'Today is your interview, so there are no new problems.')
+    const saved = await this.store.tasks(day)
+    const today = saved.filter(problemOf)
     // A double click asks twice. One open problem is enough.
     if (today.some((t) => t.status === 'PENDING')) return
-    const problem = left.find((p) => !today.some((t) => problemAt(t.url)?.slug === p.slug))
+    const problem = left.find((p) => !today.some((t) => problemOf(t)!.slug === p.slug))
     if (!problem) throw new ForgeError(409, 'You have done every problem in your plan.')
     if (today.length >= MAX_PROBLEMS_A_DAY)
       throw new ForgeError(409, 'That is plenty for one day. Come back tomorrow.')
-    await this.store.addTasks(day, [this.newProblem(profile.id, day, today.length + 1, problem)])
+    await this.store.addTasks(day, [this.newProblem(profile.id, day, saved, problem)])
   }
 
   async moveTask(id: string, to: TaskStatus) {
     const task = await this.todaysTask(id)
     if (task.type === 'REVISION' && to === 'COMPLETED' && (await this.cards()).due.length)
       throw new ForgeError(409, 'There are still cards to review.')
-    const problem = problemAt(task.url)
-    if (task.type === 'LEETCODE_DAILY' && problem && to !== task.status) {
+    const problem = problemOf(task)
+    if (problem && to !== task.status) {
       if (to === 'COMPLETED') throw new ForgeError(400, 'Say how it went first.')
       if (task.status === 'COMPLETED') {
         await this.store.removeSolved(problem.slug)
@@ -204,10 +243,10 @@ export class Forge {
   /** Finishing a problem also makes its card. Repeating this after a failure is safe. */
   async solve(id: string, confident: boolean, notes?: string) {
     const task = await this.todaysTask(id)
-    const problem = problemAt(task.url)
+    const problem = problemOf(task)
     if (!problem) throw new ForgeError(400, 'This task is not a problem from the plan.')
     if (task.status === 'COMPLETED') return
-    const intervalDays = confident ? 3 : 1
+    const intervalDays = firstInterval(confident)
     await this.store.saveSolved([{ slug: problem.slug, confident }])
     if (!(await this.store.cards()).some((c) => problemAt(c.solutionUrl)?.slug === problem.slug))
       await this.store.addCard({
@@ -217,7 +256,7 @@ export class Forge {
         difficulty: problem.level,
         notes: notes || null,
         solutionUrl: problemUrl(problem.slug),
-        nextReviewAt: this.inDays(intervalDays),
+        nextReviewAt: await this.inDays(intervalDays),
         intervalDays,
         reviewCount: 0,
       })
@@ -228,13 +267,15 @@ export class Forge {
   async alreadyKnow(id: string, slug: string) {
     const { profile, day } = await this.today()
     const task = await this.todaysTask(id)
-    const problem = problemAt(task.url)
+    const problem = problemOf(task)
     // A double click asks twice, and the task already shows the next problem by then.
-    if (problem?.slug !== slug || task.status === 'COMPLETED') return
+    if (problem?.slug !== slug) return
+    if (task.status === 'COMPLETED')
+      throw new ForgeError(409, 'You already finished this one. Reload to see it.')
     await this.store.saveSolved([{ slug, confident: true }])
     const { left } = await this.plan(profile, day)
     const today = await this.store.tasks(day)
-    const next = left.find((p) => !today.some((t) => problemAt(t.url)?.slug === p.slug))
+    const next = left.find((p) => !today.some((t) => problemOf(t)?.slug === p.slug))
     if (next) await this.store.replaceTask(id, next.title, problemUrl(next.slug))
     else await this.store.moveTask(id, 'SKIPPED')
   }
@@ -243,7 +284,12 @@ export class Forge {
   async doNotKnow(id: string, slug: string) {
     const task = await this.todaysTask(id)
     const problem = PROBLEMS.find((p) => p.slug === slug)
-    if (!problem || task.status === 'COMPLETED') return
+    if (!problem) return
+    if (task.status === 'COMPLETED')
+      throw new ForgeError(
+        409,
+        'You already finished the new problem. Undo it first, then bring this one back.',
+      )
     await this.store.removeSolved(slug)
     await this.store.replaceTask(id, problem.title, problemUrl(slug))
     await this.store.moveTask(id, 'PENDING')
@@ -270,17 +316,23 @@ export class Forge {
   ) {
     if ((await this.store.cards()).length >= MAX_CARDS)
       throw new ForgeError(409, `You can keep up to ${MAX_CARDS} cards. Remove one first.`)
+    const id = crypto.randomUUID()
     await this.store.addCard({
-      id: crypto.randomUUID(),
+      id,
       title: input.title,
       topic: input.topic,
       difficulty: input.difficulty,
       notes: input.notes || null,
       solutionUrl: input.solutionUrl || null,
-      nextReviewAt: this.inDays(1),
+      nextReviewAt: await this.inDays(1),
       intervalDays: 1,
       reviewCount: 0,
     })
+    // The same guard as for own tasks, against many requests at once.
+    if ((await this.store.cards()).length > MAX_CARDS) {
+      await this.store.removeCard(id)
+      throw new ForgeError(409, `You can keep up to ${MAX_CARDS} cards. Remove one first.`)
+    }
   }
 
   async reviewCard(id: string, remembered: boolean) {
@@ -295,7 +347,7 @@ export class Forge {
       ...card,
       intervalDays,
       reviewCount: card.reviewCount + 1,
-      nextReviewAt: this.inDays(intervalDays),
+      nextReviewAt: await this.inDays(intervalDays),
     })
     const problem = problemAt(card.solutionUrl)
     if (problem) await this.store.saveSolved([{ slug: problem.slug, confident: remembered }])
@@ -347,10 +399,7 @@ export class Forge {
     if (!recent.length) return
     const { day } = await this.today()
     const [solved, tasks] = await Promise.all([this.store.solved(), this.store.tasks(day)])
-    const known = new Set([
-      ...solved.map((s) => s.slug),
-      ...tasks.map((t) => problemAt(t.url)?.slug),
-    ])
+    const known = new Set([...solved.map((s) => s.slug), ...tasks.map((t) => problemOf(t)?.slug)])
     const found = PROBLEMS.filter((p) => recent.includes(p.slug) && !known.has(p.slug))
     if (found.length)
       await this.store.saveSolved(found.map((p) => ({ slug: p.slug, confident: true })))
@@ -368,13 +417,48 @@ export class Forge {
       }))
       return { name, problems }
     })
-    return { day, days, topics, pace, streak: streakOf(activeDays(days), day) }
+    const past = days
+      .filter((d) => d.day < day)
+      .sort((a, b) => b.day.localeCompare(a.day))
+      .slice(0, HISTORY_DAYS)
+    const history = await Promise.all(
+      past.map(async (d) => ({
+        ...d,
+        tasks: (await this.store.tasks(d.day))
+          .sort((a, b) => placeOf(a) - placeOf(b))
+          .map(({ id, title, status }) => ({ id, title, status })),
+      })),
+    )
+    const streak = streakOf(activeDays(days), latestDay(days, day))
+    return { day, days, history, topics, pace, streak }
   }
 
-  private inDays(count: number) {
-    return new Date(this.now().getTime() + count * 864e5).toISOString()
+  /** Experience, weekly goals and badges. Worked out from what was really done, never stored. */
+  async goals() {
+    const { day } = await this.today()
+    const [days, accounts] = await Promise.all([this.store.days(), this.store.accounts()])
+    return goalsOf(days, accounts, latestDay(days, day))
+  }
+
+  /** This time of day, `count` days from now. */
+  private async inDays(count: number) {
+    const { profile, day } = await this.today()
+    const target = addDays(day, count)
+    const at = this.now().getTime() + count * 864e5
+    // Around a clock change a day has 23 or 25 hours, which could land on the day before or after.
+    const right = [0, -2, 2]
+      .map((hours) => new Date(at + hours * 36e5))
+      .find((date) => dayIn(profile.timezone, date) === target)
+    return (right ?? new Date(at)).toISOString()
   }
 }
+
+/** Only the plan's own tasks are problems. A task someone typed stays theirs, whatever it links to. */
+const problemOf = (task: Task) => (task.type === 'LEETCODE_DAILY' ? problemAt(task.url) : undefined)
+
+/** After a move to a time zone further west, work can be dated after today. It still counts. */
+const latestDay = (days: DayCount[], today: Day) =>
+  days.reduce((latest, d) => (d.done > 0 && d.day > latest ? d.day : latest), today)
 
 const cardFor = (taskId: string) => `${taskId}-card`
 

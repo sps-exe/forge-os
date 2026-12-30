@@ -7,6 +7,8 @@ export interface MemoryState {
   tasks: (Task & { day: Day })[]
   solved: Solved[]
   cards: Card[]
+  /** Set once a visitor changes the sample, so that it is not replaced under them. */
+  touched?: boolean
 }
 
 /** Keeps everything in one object. `load` and `save` decide where that object lives. */
@@ -53,12 +55,19 @@ export function memoryStore(
         const task = s.tasks.find((t) => t.id === id && t.status !== 'COMPLETED')
         if (task) Object.assign(task, { title, url })
       }),
+    removeTask: (id) =>
+      change((s) => {
+        s.tasks = s.tasks.filter((t) => t.id !== id)
+      }),
     days: async () => {
       const days = new Map<Day, DayCount>()
       for (const task of load().tasks) {
-        const count = days.get(task.day) ?? { day: task.day, done: 0, total: 0 }
+        const count = days.get(task.day) ?? { day: task.day, done: 0, problems: 0, total: 0 }
         count.total += 1
-        if (task.status === 'COMPLETED') count.done += 1
+        if (task.status === 'COMPLETED') {
+          count.done += 1
+          if (task.type === 'LEETCODE_DAILY') count.problems += 1
+        }
         days.set(task.day, count)
       }
       return [...days.values()]

@@ -13,7 +13,7 @@ export function PaceTrack({ pace, today }: { pace: Pace; today: Day }) {
 
   return (
     <div>
-      <p className="font-poster flex flex-wrap items-baseline gap-x-2 text-xl leading-snug">
+      <p className="font-poster flex flex-wrap items-baseline gap-x-2 text-3xl font-black leading-tight">
         {daysLeft ? (
           <>
             <span>{plural(atStart, 'problem')}</span>
@@ -38,30 +38,30 @@ export function PaceTrack({ pace, today }: { pace: Pace; today: Day }) {
               : `Rounded up, that is ${perDay} a day.`}
       </p>
 
-      <div className="border-ink mt-4 flex h-7 overflow-hidden rounded-md border-2" aria-hidden>
+      <div className="border-ink mt-4 flex h-9 overflow-hidden rounded-xl border-[3px]" aria-hidden>
         <span
-          className="bg-ink"
+          className="bg-flame transition-[width] duration-500"
           style={{ width: `${((daysLeft ? Math.min(work, daysLeft) : work) / whole) * 100}%` }}
         />
-        {daysLeft && work > daysLeft && <span className="bg-ember flex-1" />}
-        {daysLeft && work < daysLeft && <span className="bg-dip flex-1" />}
+        {daysLeft && work > daysLeft && <span className="bg-red flex-1" />}
+        {daysLeft && work < daysLeft && <span className="bg-sky flex-1" />}
       </div>
       <ul className="mt-2 space-y-1 leading-snug">
         <li>
-          <Swatch className="bg-ink" />
+          <Swatch className="bg-flame" />
           {late
             ? `${fits} problems before the interview`
             : `${plural(work, 'day')} of problems, until ${dateOf(finishOn)}`}
         </li>
         {late && (
           <li>
-            <Swatch className="bg-ember" />
+            <Swatch className="bg-red" />
             {left - fits} do not fit. You get the basics of each topic first.
           </li>
         )}
         {!late && daysLeft && daysLeft > work ? (
           <li>
-            <Swatch className="bg-dip" />
+            <Swatch className="bg-sky" />
             {plural(daysLeft - work, 'day')} left for your cards before the interview
           </li>
         ) : null}

@@ -23,7 +23,7 @@ export function PlanForm({
   onSaved?: () => void
 }) {
   const today = dayIn(plan.timezone, new Date())
-  const upcoming = plan.interviewOn && plan.interviewOn > today ? plan.interviewOn : null
+  const upcoming = plan.interviewOn && plan.interviewOn >= today ? plan.interviewOn : null
   const [date, setDate] = useState<Day>(upcoming ?? '')
   const [round, setRound] = useState(plan.startRound ?? 1)
   const save = useSend<Partial<Plan>>('PATCH', 'me')
@@ -43,12 +43,12 @@ export function PlanForm({
           {LEVELS.map((level) => (
             <label
               key={level.round}
-              className="border-ink has-[:checked]:bg-ink has-[:checked]:text-page flex cursor-pointer items-center gap-3 rounded-md border-2 px-4 py-3 leading-snug has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2"
+              className="border-ink has-[:checked]:bg-ink has-[:checked]:text-chalk flex cursor-pointer items-center gap-3 rounded-xl border-[3px] px-4 py-3 leading-snug transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2"
             >
               <input
                 type="radio"
                 name="round"
-                className="accent-ember size-5 shrink-0"
+                className="accent-flame size-5 shrink-0"
                 checked={round === level.round}
                 onChange={() => setRound(level.round)}
               />
@@ -67,7 +67,7 @@ export function PlanForm({
           type="date"
           className="field max-w-xs"
           value={date}
-          min={addDays(today, 1)}
+          min={upcoming === today ? today : addDays(today, 1)}
           onChange={(e) => setDate(e.target.value)}
         />
       </label>
@@ -75,7 +75,7 @@ export function PlanForm({
       <div className="mt-7" aria-live="polite">
         <PaceTrack pace={pace} today={today} />
       </div>
-      <button className="button-ink mt-4 w-full text-lg sm:w-auto" disabled={save.isPending}>
+      <button className="button-red mt-5 w-full text-lg sm:w-auto" disabled={save.isPending}>
         {button}
       </button>
     </form>

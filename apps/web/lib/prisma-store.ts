@@ -20,6 +20,8 @@ export function prismaStore(prisma: PrismaClient, userId: string): Store {
         timezone: profile?.timezone ?? 'UTC',
         interviewOn: profile?.interviewOn ? asDay(profile.interviewOn) : null,
         startRound: profile?.startRound ?? null,
+        displayName: profile?.displayName ?? null,
+        bio: profile?.bio ?? null,
       }
     },
     async savePlan({ interviewOn, ...plan }) {
@@ -91,18 +93,24 @@ export function prismaStore(prisma: PrismaClient, userId: string): Store {
         data: { title, url },
       })
     },
+    async removeTask(id) {
+      await prisma.dailyTask.deleteMany({ where: { id, userId } })
+    },
     async days() {
       const rows = await prisma.dailyTask.groupBy({
-        by: ['date', 'status'],
+        by: ['date', 'status', 'type'],
         where: { userId },
         _count: true,
       })
       const days = new Map<string, DayCount>()
       for (const row of rows) {
         const day = asDay(row.date)
-        const count = days.get(day) ?? { day, done: 0, total: 0 }
+        const count = days.get(day) ?? { day, done: 0, problems: 0, total: 0 }
         count.total += row._count
-        if (row.status === 'COMPLETED') count.done += row._count
+        if (row.status === 'COMPLETED') {
+          count.done += row._count
+          if (row.type === 'LEETCODE_DAILY') count.problems += row._count
+        }
         days.set(day, count)
       }
       return [...days.values()]

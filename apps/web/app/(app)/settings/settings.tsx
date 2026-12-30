@@ -7,7 +7,7 @@ import { leave } from '@/app/actions'
 import { Loaded } from '@/components/loaded'
 import { PlanForm } from '@/components/plan-form'
 import { useAccounts, useMe, useProgress, useRefresh, useSend } from '@/lib/api'
-import { showSample } from '@/lib/trial-store'
+import { exportState, importState, showSample } from '@/lib/trial-store'
 
 const ADDRESS: Record<Platform, string> = {
   LEETCODE: 'leetcode.com/u/',
@@ -75,13 +75,98 @@ function Site({ platform, handle }: { platform: Platform; handle?: string }) {
   )
 }
 
+function Person({ name, goal }: { name: string | null; goal: string | null }) {
+  const save = useSend<Record<string, FormDataEntryValue>>('PATCH', 'me')
+  return (
+    <section className="tile">
+      <h2 className="text-4xl">You</h2>
+      <form
+        className="mt-3 space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          save.mutate(Object.fromEntries(new FormData(event.currentTarget)), {
+            onSuccess: () => toast('Saved. You see it on the Today page.'),
+          })
+        }}
+      >
+        <label className="block">
+          <span className="label">Your name</span>
+          <input
+            name="displayName"
+            className="field"
+            maxLength={40}
+            defaultValue={name ?? ''}
+            autoComplete="given-name"
+          />
+        </label>
+        <label className="block">
+          <span className="label">What are you working towards?</span>
+          <textarea
+            name="bio"
+            className="field"
+            rows={2}
+            maxLength={280}
+            defaultValue={goal ?? ''}
+            placeholder="A summer internship as a backend developer"
+          />
+        </label>
+        <button className="button-ink" disabled={save.isPending}>
+          Save
+        </button>
+      </form>
+    </section>
+  )
+}
+
+function saveCopy() {
+  const url = URL.createObjectURL(new Blob([exportState()], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'forge-os.json'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+/** Browser data goes away with the site data, so it can be kept in a file and loaded again. */
+function Copy() {
+  const refresh = useRefresh()
+  return (
+    <div className="mt-4">
+      <p>Keep a copy, or move it to another device.</p>
+      <div className="mt-2 flex flex-wrap gap-3">
+        <button className="button-line" onClick={saveCopy}>
+          Download a copy
+        </button>
+        <label className="button-line cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px]">
+          Load a copy
+          <input
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={async (event) => {
+              const input = event.currentTarget
+              const file = input.files?.[0]
+              input.value = ''
+              if (!file || !confirm('Replace what is in this browser with the copy?')) return
+              if (!importState(await file.text()))
+                return void toast.error('This file is not a Forge OS copy.')
+              void refresh()
+              toast('Copy loaded.')
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  )
+}
+
 function Data({ kind, email }: { kind: string; email: string | null }) {
   const removeAll = useSend<void>('DELETE', 'me')
   const refresh = useRefresh()
   const account = kind === 'account'
   return (
-    <section>
-      <h2 className="text-2xl">{account ? 'Your account' : 'Your data'}</h2>
+    <section className="tile">
+      <h2 className="text-4xl">{account ? 'Your account' : 'Your data'}</h2>
       <p className="mb-4 mt-2 break-words">
         {account
           ? `Signed in as ${email}`
@@ -126,6 +211,7 @@ function Data({ kind, email }: { kind: string; email: string | null }) {
           {account ? 'Delete my account' : 'Delete everything'}
         </button>
       </div>
+      {!account && <Copy />}
     </section>
   )
 }
@@ -138,12 +224,12 @@ export function Settings() {
 
   return (
     <div className="wrap pt-8">
-      <h1 className="text-3xl sm:text-4xl">Settings</h1>
+      <h1 className="title">Settings</h1>
       <Loaded query={me}>
         {({ kind, email, ...plan }) => (
-          <div className="mt-8 grid gap-12 lg:grid-cols-2 lg:gap-14">
-            <section>
-              <h2 className="mb-4 text-2xl">Your plan</h2>
+          <div className="mt-7 grid items-start gap-6 lg:grid-cols-2">
+            <section className="tile min-w-0">
+              <h2 className="mb-4 text-4xl">Your plan</h2>
               <PlanForm
                 key={`${plan.interviewOn}-${plan.startRound}`}
                 plan={plan}
@@ -177,9 +263,10 @@ export function Settings() {
               </label>
               <p className="mt-1">Your new list starts at midnight in this time zone.</p>
             </section>
-            <div className="space-y-12">
-              <section>
-                <h2 className="text-2xl">Your coding sites</h2>
+            <div className="grid min-w-0 gap-6">
+              <Person name={plan.displayName} goal={plan.bio} />
+              <section className="tile">
+                <h2 className="text-4xl">Your coding sites</h2>
                 <p className="mb-4 mt-2">
                   Forge OS reads your public page. It never needs a password.
                 </p>

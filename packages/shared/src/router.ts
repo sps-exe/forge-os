@@ -7,7 +7,7 @@ import { ForgeError, PLATFORMS } from './types'
 const text = (max: number) =>
   z
     .string()
-    .transform((v) => v.replaceAll('\0', '').trim())
+    .transform((v) => v.replace(/\0|\p{Cs}/gu, '').trim())
     .refine((v) => v.length <= max, `That is too long. Use at most ${max} characters.`)
 const filled = (max: number, message: string) => text(max).refine((v) => v !== '', message)
 
@@ -24,11 +24,15 @@ export const handleInput = z
   .string()
   .trim()
   .regex(/^[\w.-]{1,40}$/, 'A username only has letters, numbers, dots, dashes and underscores.')
+  // These two would change which page of the site is read.
+  .refine((v) => v !== '.' && v !== '..', 'That is not a username.')
 
 const planBody = z.object({
   timezone: z.string().refine(isTimezone, 'Choose a time zone from the list.').optional(),
   interviewOn: z.string().refine(isDay, 'Choose a date.').nullable().optional(),
   startRound: z.number().int().min(1).max(3).optional(),
+  displayName: text(40).optional(),
+  bio: text(280).optional(),
 })
 const taskBody = z.object({
   title: filled(120, 'Write what you want to do.'),
@@ -110,6 +114,8 @@ export async function handle(forge: Forge, method: string, path: string, body?: 
     case 'DELETE accounts':
       return forge.disconnect(check(platformBody, body).platform)
 
+    case 'GET goals':
+      return forge.goals()
     case 'GET progress':
       return forge.progress()
   }

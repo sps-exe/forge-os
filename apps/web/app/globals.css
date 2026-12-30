@@ -4,48 +4,83 @@
 
 @layer base {
   body {
-    @apply bg-page text-ink font-sans text-[17px] leading-relaxed antialiased;
+    @apply bg-ink text-ink font-sans text-[17px] leading-relaxed antialiased;
   }
 
   h1,
   h2,
   h3 {
-    @apply font-poster text-balance font-normal leading-tight;
+    @apply font-poster text-balance font-black leading-[1.02] tracking-[-0.005em];
   }
 
   :focus-visible {
-    outline: 3px solid theme('colors.brick');
+    outline: 3px solid theme('colors.ink');
     outline-offset: 3px;
   }
 
-  .on-ink :focus-visible {
-    outline-color: theme('colors.steel');
+  .on-dark :focus-visible {
+    outline-color: theme('colors.straw');
+  }
+
+  .on-light :focus-visible {
+    outline-color: theme('colors.ink');
+  }
+
+  dialog::backdrop {
+    background: theme('colors.ink / 75%');
   }
 }
 
 @layer components {
+  /* A button is a small piece of metal: pressing it pushes it down. */
   .button {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md px-5 py-2 text-center font-bold leading-snug disabled:opacity-60;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 py-2 text-center font-bold leading-snug disabled:opacity-60;
+    box-shadow: 0 5px 0 var(--edge);
+    transition:
+      transform 0.12s,
+      box-shadow 0.12s;
+  }
+
+  .button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 0 var(--edge);
+  }
+
+  .button:active:not(:disabled) {
+    transform: translateY(5px);
+    box-shadow: 0 0 0 var(--edge);
+  }
+
+  .button-red {
+    @apply button bg-red text-chalk;
+    --edge: #7d1707;
+  }
+
+  .button-straw {
+    @apply button bg-straw text-ink;
+    --edge: #b87a00;
   }
 
   .button-ink {
-    @apply button bg-ink text-page hover:bg-soot;
+    @apply button bg-ink text-chalk;
+    --edge: #4d63b5;
   }
 
-  .button-page {
-    @apply button bg-page text-ink hover:bg-dip;
+  .button-chalk {
+    @apply button bg-chalk text-ink;
+    --edge: #b9ab8b;
   }
 
   .button-line {
-    @apply button border-2 border-current hover:underline;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-[3px] border-current px-5 py-2 text-center font-bold leading-snug transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 disabled:opacity-60;
   }
 
   .link {
-    @apply inline-flex min-h-11 items-center gap-1.5 font-bold underline decoration-2 underline-offset-4 hover:decoration-4;
+    @apply inline-flex min-h-11 min-w-11 items-center gap-1.5 font-bold underline decoration-2 underline-offset-4 hover:decoration-4;
   }
 
   .field {
-    @apply border-ink bg-dip text-ink placeholder:text-soft block min-h-12 w-full rounded-md border-2 px-3 py-2;
+    @apply text-ink placeholder:text-ink/65 border-ink block min-h-12 w-full rounded-xl border-[3px] bg-white px-3 py-2;
   }
 
   .label {
@@ -56,75 +91,162 @@
     @apply mx-auto w-full max-w-6xl px-4 sm:px-8;
   }
 
+  .tile {
+    @apply on-light bg-chalk text-ink rounded-3xl p-5 sm:p-7;
+  }
+
   .rows > * {
-    @apply border-ink border-t-2 py-4;
+    @apply border-t-[3px] border-current py-4;
   }
 
-  .rows > :last-child {
-    @apply border-b-2;
+  .rows > :first-child {
+    @apply border-t-0;
+  }
+
+  .title {
+    @apply text-[2.75rem] sm:text-6xl;
   }
 }
 
-.fire {
-  transform-box: fill-box;
+/* Things come up one after the other. Set --i to their place in the line. */
+.rise {
+  animation: rise 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.15) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+/* A stamp hits the page: big, then exactly right. */
+.stamp {
+  animation: stamp 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.7) rotate(-9deg);
+  }
+}
+
+/* A bar fills from the left. Set --part from 0 to 1. */
+.fill {
+  transform: scaleX(var(--part));
+  transform-origin: 0 50%;
+  transition: transform 0.8s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.fill-in {
+  animation: fill-in 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes fill-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A column of heat grows from the floor. */
+.column {
   transform-origin: 50% 100%;
-  transition: transform 0.6s;
+  animation: column 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+  animation-delay: calc(var(--i, 0) * 22ms);
 }
 
-.hot,
-.blade {
-  transition: clip-path 0.3s 0.2s;
-}
-
-.hammer,
-.spark {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .strike .hammer {
-    animation: swing 0.55s ease-in;
-  }
-
-  .strike .spark {
-    animation: fly 0.5s 0.22s ease-out;
+@keyframes column {
+  from {
+    transform: scaleY(0);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .fire,
-  .hot,
-  .blade {
-    transition: none;
-  }
+.swing {
+  transform-origin: 259px 26px;
+  animation: swing 2.4s ease-in-out infinite;
 }
 
 @keyframes swing {
-  0% {
-    opacity: 1;
-    transform: rotate(55deg);
-  }
-  40% {
-    opacity: 1;
-    transform: rotate(0);
-  }
-  60% {
-    opacity: 1;
-    transform: rotate(8deg);
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(30deg);
+  50% {
+    transform: rotate(13deg);
   }
 }
 
-@keyframes fly {
-  from {
-    opacity: 1;
-    transform: none;
+.turn {
+  perspective: 1400px;
+}
+
+.turn > * {
+  transition: transform 0.6s cubic-bezier(0.3, 0.9, 0.3, 1.1);
+  transform-style: preserve-3d;
+}
+
+.face {
+  backface-visibility: hidden;
+}
+
+/* One very long word must not push anything off a phone screen. Tailwind's own `break-words` does
+   not shrink a flex or grid child, so it wraps anywhere here. */
+.break-words,
+.face,
+[role='status'] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
-  to {
-    opacity: 0;
-    transform: translate(var(--x), var(--y));
-  }
+}
+
+.slider {
+  appearance: none;
+  height: 48px;
+  background: transparent;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.slider:active {
+  cursor: grabbing;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 14px;
+  border-radius: 9px;
+  background: theme('colors.ink');
+}
+
+.slider::-moz-range-track {
+  height: 14px;
+  border-radius: 9px;
+  background: theme('colors.ink');
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 34px;
+  height: 44px;
+  margin-top: -15px;
+  border: 4px solid theme('colors.ink');
+  border-radius: 12px;
+  background: theme('colors.red');
+}
+
+.slider::-moz-range-thumb {
+  width: 28px;
+  height: 38px;
+  border: 4px solid theme('colors.ink');
+  border-radius: 12px;
+  background: theme('colors.red');
 }

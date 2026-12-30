@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Forge, memoryStore } from '@forge/shared'
-import { isOldSample, sampleState, SAMPLE_HANDLE, trialLookup } from './trial-store'
+import { isOldSample, readState, sampleState, SAMPLE_HANDLE, trialLookup } from './trial-store'
 
 describe('sample data', () => {
   const now = new Date('2026-12-23T10:00:00Z')
@@ -35,5 +35,30 @@ describe('sample data', () => {
     const problems = (await forge.progress()).topics.flatMap((t) => t.problems)
     expect(new Set(problems.map((p) => p.state))).toEqual(new Set(['strong', 'weak', 'new']))
     expect((await forge.stats('LEETCODE')).handle).toBe(SAMPLE_HANDLE)
+  })
+})
+
+describe('saved data', () => {
+  const now = new Date('2026-12-23T10:00:00Z')
+
+  it('keeps a sample that the visitor has changed', () => {
+    const state = { ...sampleState(now, 'Asia/Kolkata'), touched: true }
+    state.profile.timezone = 'Pacific/Kiritimati'
+    expect(isOldSample(state, new Date(now.getTime() + 2 * 864e5))).toBe(false)
+  })
+
+  it('refuses damaged data, so that the app never breaks on it', () => {
+    const good = sampleState(now, 'UTC')
+    expect(readState(JSON.stringify(good))).toEqual(good)
+    const bad = [
+      '{oops',
+      'null',
+      '{"profile":{},"tasks":[]}',
+      JSON.stringify({ ...good, cards: undefined }),
+      JSON.stringify({ ...good, tasks: [...good.tasks, null] }),
+      JSON.stringify({ ...good, profile: { ...good.profile, timezone: 'Mars/Base' } }),
+      JSON.stringify({ ...good, cards: [{ ...good.cards[0], nextReviewAt: 'soon' }] }),
+    ]
+    for (const raw of bad) expect(readState(raw), raw.slice(0, 80)).toBeNull()
   })
 })

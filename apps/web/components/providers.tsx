@@ -25,9 +25,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
         mobileOffset={{ bottom: 80 }}
         toastOptions={{
           style: {
-            background: '#23161a',
-            color: '#ffc93c',
-            border: '2px solid #ffc93c',
+            background: '#0e1c4d',
+            color: '#fff4de',
+            border: '3px solid #ffcb3d',
             fontSize: 16,
             fontFamily: 'inherit',
           },

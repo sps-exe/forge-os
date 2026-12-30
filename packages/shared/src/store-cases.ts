@@ -77,6 +77,14 @@ export function storeCases(newStore: () => Promise<Store>) {
     expect(arrays.problems[0]).toMatchObject({ slug: 'two-sum', state: 'weak' })
   })
 
+  it('brings a card back on the promised day when the clocks change', async () => {
+    const { forge, clock, problem } = await start({ timezone: 'Europe/Berlin' })
+    // 23:30 on the evening before the day that only has 23 hours.
+    clock.now = new Date('2027-03-27T22:30:00Z')
+    await forge.solve((await problem()).id, false)
+    expect((await forge.cards()).later[0]!.dueDay).toBe('2027-03-28')
+  })
+
   it('keeps the streak over one missed day and ends it after two', async () => {
     const { forge, problem, today, nextDay } = await start()
     await forge.solve((await problem()).id, true)
@@ -93,7 +101,9 @@ export function storeCases(newStore: () => Promise<Store>) {
     const { forge, problem, today } = await start()
     const { id } = await problem()
     await forge.solve(id, true)
+    expect(await forge.goals()).toMatchObject({ xp: 25, xpToday: 25, level: 1 })
     await forge.moveTask(id, 'PENDING')
+    expect((await forge.goals()).xp).toBe(0)
     expect((await today()).streak.current).toBe(0)
     expect((await forge.cards()).later).toHaveLength(0)
     expect((await problem()).title).toBe('Two Sum')
@@ -172,6 +182,19 @@ export function storeCases(newStore: () => Promise<Store>) {
     await handle(forge, 'DELETE', 'cards', { id: 'x\0' })
   })
 
+  it('keeps the name and the goal of a person', async () => {
+    const { forge } = await start()
+    await handle(forge, 'PATCH', 'me', { displayName: ' Asha ', bio: 'A first job' })
+    expect(await forge.me()).toMatchObject({
+      displayName: 'Asha',
+      bio: 'A first job',
+      startRound: 1,
+    })
+    await expect(handle(forge, 'PATCH', 'me', { displayName: 'x'.repeat(41) })).rejects.toThrow(
+      '40',
+    )
+  })
+
   it('refuses tasks from another day', async () => {
     const { forge, problem, nextDay } = await start()
     const { id } = await problem()
@@ -215,5 +238,82 @@ export function storeCases(newStore: () => Promise<Store>) {
     expect(await store.cards()).toEqual([])
     expect(await store.solved()).toEqual([])
     expect(await store.days()).toEqual([])
+  })
+
+  it('keeps an own task your own, even with the link of a plan problem', async () => {
+    const { forge, today } = await start()
+    await handle(forge, 'POST', 'tasks', { title: 'Redo it', url: problemUrl('two-sum') })
+    const own = (await today()).tasks.find((t) => t.type === 'CUSTOM')!
+    expect(own.problem).toBeNull()
+    await forge.moveTask(own.id, 'COMPLETED')
+    expect((await forge.goals()).xp).toBe(10)
+  })
+
+  it('changes the problem of today when the level changes', async () => {
+    const { forge, problem } = await start()
+    expect((await problem()).problem!.round).toBe(1)
+    await handle(forge, 'PATCH', 'me', { startRound: 3 })
+    expect((await problem()).problem!.round).toBe(3)
+    await handle(forge, 'PATCH', 'me', { startRound: 1 })
+    expect((await problem()).title).toBe('Two Sum')
+  })
+
+  it('takes back the extra problems when the interview date goes', async () => {
+    const { forge, today } = await start({ interviewOn: '2026-12-31' })
+    expect((await today()).tasks.filter((t) => t.problem)).toHaveLength(3)
+    await handle(forge, 'PATCH', 'me', { interviewOn: null })
+    expect((await today()).tasks.filter((t) => t.problem)).toHaveLength(1)
+  })
+
+  it('keeps the date and adds no problem on the day of the interview', async () => {
+    const { forge, nextDay, today } = await start({ interviewOn: '2026-12-22' })
+    nextDay()
+    await handle(forge, 'PATCH', 'me', { interviewOn: '2026-12-22', startRound: 2 })
+    await expect(forge.anotherProblem()).rejects.toThrow('interview')
+    expect((await today()).tasks.filter((t) => t.problem)).toHaveLength(0)
+    await expect(handle(forge, 'PATCH', 'me', { interviewOn: '2026-12-21' })).rejects.toThrow(
+      'after today',
+    )
+  })
+
+  it('does not claim to bring back a problem when the next one is already finished', async () => {
+    const { forge, problem } = await start()
+    const { id } = await problem()
+    await forge.alreadyKnow(id, 'two-sum')
+    await forge.solve(id, true)
+    await expect(forge.doNotKnow(id, 'two-sum')).rejects.toThrow('already finished')
+  })
+
+  it('keeps finished work when the time zone moves west', async () => {
+    const { forge, clock, problem, today } = await start({ timezone: 'Asia/Kolkata' })
+    clock.now = new Date('2026-12-21T23:00:00Z')
+    await forge.solve((await problem()).id, true)
+    await handle(forge, 'PATCH', 'me', { timezone: 'America/New_York' })
+    expect((await today()).streak.current).toBe(1)
+    expect((await forge.goals()).xp).toBe(25)
+  })
+
+  it('holds the limit of own tasks when many arrive at once', async () => {
+    const { forge, today } = await start()
+    await today()
+    const sent = await Promise.allSettled(
+      Array.from({ length: 30 }, (_, i) => handle(forge, 'POST', 'tasks', { title: `${i}` })),
+    )
+    const saved = (await today()).tasks.filter((t) => t.type === 'CUSTOM').length
+    expect(saved).toBeLessThanOrEqual(10)
+    expect(saved).toBe(sent.filter((r) => r.status === 'fulfilled').length)
+  })
+
+  it('lists what was done on earlier days, newest first', async () => {
+    const { forge, problem, nextDay } = await start()
+    await forge.solve((await problem()).id, true)
+    nextDay()
+    await problem()
+    nextDay()
+    await problem()
+    const { history } = await forge.progress()
+    expect(history.map((d) => d.day)).toEqual(['2026-12-22', '2026-12-21'])
+    expect(history[1]).toMatchObject({ done: 1, total: 2 })
+    expect(history[1]!.tasks[0]).toMatchObject({ title: 'Two Sum', status: 'COMPLETED' })
   })
 }

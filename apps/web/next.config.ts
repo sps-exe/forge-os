@@ -9,10 +9,9 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv)
 const moved = {
   '/dashboard': '/today',
   '/tasks': '/today',
-  '/open-source': '/today',
   '/revision': '/cards',
-  '/quests': '/progress',
-  '/achievements': '/progress',
+  '/quests': '/goals',
+  '/achievements': '/goals',
   '/leetcode': '/progress',
   '/codeforces': '/progress',
   '/github': '/progress',
