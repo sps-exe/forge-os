@@ -239,7 +239,7 @@ function Year({ calendar }: { calendar: string }) {
 }
 
 function Site({ platform, handle }: { platform: Platform; handle: string }) {
-  const query = useStats(platform)
+  const query = useStats(platform, handle)
   return (
     <li>
       <h3 className="text-3xl">{PLATFORM_NAMES[platform]}</h3>

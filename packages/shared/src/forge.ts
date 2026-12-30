@@ -1,5 +1,6 @@
 import { addDays, chainOf, dayIn, streakOf, type Day } from './days'
 import { goalsOf } from './goals'
+import { isProven, siteTasks } from './proof'
 import { firstInterval, nextInterval, paceOf, problemsLeft, questionFor, reasonFor } from './plan'
 import { problemAt, PROBLEMS, problemUrl, type Problem } from './problems'
 import {
@@ -21,7 +22,13 @@ const MAX_PROBLEMS_A_DAY = 10
 const MAX_CARDS = 500
 const CHAIN_DAYS = 14
 const HISTORY_DAYS = 7
-const ORDER = ['REVISION', 'LEETCODE_DAILY', 'INTERVIEW_QUESTION']
+const ORDER = [
+  'REVISION',
+  'LEETCODE_DAILY',
+  'CODEFORCES_PRACTICE',
+  'GITHUB_CONTRIBUTION',
+  'INTERVIEW_QUESTION',
+]
 const placeOf = (task: Task) =>
   ORDER.includes(task.type) ? ORDER.indexOf(task.type) : ORDER.length
 
@@ -141,6 +148,9 @@ export class Forge {
         status: 'PENDING',
       })
 
+    for (const task of siteTasks(owner, day, await this.store.accounts()))
+      if (!has(task.type).length) added.push(task)
+
     if (added.length) await this.store.addTasks(day, added)
   }
 
@@ -151,12 +161,18 @@ export class Forge {
     const { slugs, left, pace } = await this.plan(profile, day)
     await this.fillToday(profile.id, day, left, pace.perDay)
 
-    const [tasks, days, accounts, { due }] = await Promise.all([
+    const [tasks, accounts, { due }] = await Promise.all([
       this.store.tasks(day),
-      this.store.days(),
       this.store.accounts(),
       this.cards(),
     ])
+    // Work that the site itself shows ticks its own task.
+    for (const task of tasks)
+      if (task.status === 'PENDING' && isProven(task, accounts, day, profile.timezone)) {
+        await this.store.moveTask(task.id, 'COMPLETED')
+        task.status = 'COMPLETED'
+      }
+    const days = await this.store.days()
     const recent = accounts.find((a) => a.platform === 'LEETCODE')?.stats?.details.recent ?? []
     return {
       day,
@@ -167,6 +183,9 @@ export class Forge {
           if (t.status !== 'PENDING') return true
           // The first version of the app had a daily LeetCode task without a problem in it.
           if (t.type === 'LEETCODE_DAILY') return problemOf(t)
+          if (t.type === 'CODEFORCES_PRACTICE')
+            return accounts.some((a) => a.platform === 'CODEFORCES')
+          if (t.type === 'GITHUB_CONTRIBUTION') return accounts.some((a) => a.platform === 'GITHUB')
           return t.type !== 'REVISION' || due.length
         })
         .sort((a, b) => placeOf(a) - placeOf(b))
@@ -178,6 +197,7 @@ export class Forge {
             problem: problem ?? null,
             reason: problem ? reasonFor(problem, slugs) : null,
             seenOnLeetCode: Boolean(problem && recent.includes(problem.slug)),
+            proven: isProven(task, accounts, day, profile.timezone),
           }
         }),
       streak: streakOf(activeDays(days), latestDay(days, day)),
@@ -392,8 +412,12 @@ export class Forge {
     }
   }
 
-  /** Plan problems solved on LeetCode count, except today's, which wait for "how did it go?". */
+  /**
+   * Plan problems solved on LeetCode count. Today's one is finished the first time LeetCode shows
+   * it, and only then, so that undoing it stays undone.
+   */
   private async saveStats(platform: Platform, stats: PlatformStats) {
+    const before = (await this.store.accounts()).find((a) => a.platform === platform)
     await this.store.saveAccount(platform, stats)
     const recent = stats.details.recent ?? []
     if (!recent.length) return
@@ -403,6 +427,14 @@ export class Forge {
     const found = PROBLEMS.filter((p) => recent.includes(p.slug) && !known.has(p.slug))
     if (found.length)
       await this.store.saveSolved(found.map((p) => ({ slug: p.slug, confident: true })))
+    // On the first read there is nothing to compare with, so the person is asked how it went.
+    if (!before?.stats) return
+    const old = before.stats.details.recent ?? []
+    for (const task of tasks) {
+      const slug = problemOf(task)?.slug
+      if (slug && task.status === 'PENDING' && recent.includes(slug) && !old.includes(slug))
+        await this.solve(task.id, true)
+    }
   }
 
   async progress() {

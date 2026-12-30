@@ -9,8 +9,14 @@ export const PLATFORM_NAMES: Record<Platform, string> = {
   GITHUB: 'GitHub',
 }
 
-/** The database knows more types, from before the study plan. They are shown like CUSTOM. */
-export type TaskType = 'LEETCODE_DAILY' | 'REVISION' | 'INTERVIEW_QUESTION' | 'CUSTOM'
+/** The database knows one more type, from before the study plan. It is shown like CUSTOM. */
+export type TaskType =
+  | 'LEETCODE_DAILY'
+  | 'CODEFORCES_PRACTICE'
+  | 'GITHUB_CONTRIBUTION'
+  | 'REVISION'
+  | 'INTERVIEW_QUESTION'
+  | 'CUSTOM'
 export type TaskStatus = 'PENDING' | 'COMPLETED' | 'SKIPPED'
 
 export interface Plan {
@@ -43,6 +49,10 @@ export interface PlatformStats {
     hard?: number
     /** Problems solved lately, newest first. */
     recent?: string[]
+    /** Codeforces problems accepted lately. */
+    accepted?: { at: string; rating: number | null }[]
+    /** The last day GitHub counted a contribution, as YYYY-MM-DD. */
+    lastDay?: string
     /** The rating after each contest, oldest first. */
     history?: number[]
     /** GitHub contributions in the last year. */

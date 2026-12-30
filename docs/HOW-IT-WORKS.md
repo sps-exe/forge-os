@@ -65,6 +65,18 @@ A change to your level or interview date also changes the open problems of the s
 
 If a site does not answer, the last saved numbers are shown and marked as old. Contests say which site is missing, so an outage never looks like "no contests".
 
+## How a task ticks itself
+
+| Site | Where it is read | The task counts as done when |
+|------|------------------|------------------------------|
+| LeetCode | the last 20 accepted problems | today's plan problem newly appears there |
+| Codeforces | your last 40 submissions | one accepted today has at least the rating asked for |
+| GitHub | the public contribution calendar | the newest day with a contribution is today |
+
+The rules are in `packages/shared/src/proof.ts`. LeetCode is only trusted for solves that show up
+after the first read, so connecting your name never finishes a task behind your back, and undoing
+a tick stays undone. If a site is down, the last saved numbers stay and the buttons still work.
+
 ## How the code is arranged
 
 ```text

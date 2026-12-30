@@ -78,7 +78,7 @@ describe('GitHub calendar', () => {
   it('counts the current run, and an empty last day does not end it', () => {
     expect(readContributions(page([1, 0, 2, 1]))).toEqual({
       streak: 2,
-      details: { year: 1204, calendar: '1021' },
+      details: { year: 1204, calendar: '1021', lastDay: expect.any(String) },
     })
     expect(readContributions(page([1, 0, 2, 1, 0]))).toMatchObject({ streak: 2 })
     expect(readContributions(page([1, 1, 0, 0]))).toMatchObject({ streak: 0 })
