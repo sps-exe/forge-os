@@ -106,3 +106,61 @@ describe('found in the last bug hunt', () => {
     expect((await store.tasks(day)).map((t) => t.title)).toContain('xy 😀')
   })
 })
+
+describe('the sites prove the work', () => {
+  const now = new Date('2026-12-21T09:00:00Z')
+  const setUp = async (details: Record<string, unknown>, platform = 'CODEFORCES') => {
+    const site = { details }
+    const forge = new Forge(
+      browserStore(),
+      async (_, name) => ({ ...stats(name), rating: 1184, details: site.details }),
+      () => now,
+    )
+    await handle(forge, 'PATCH', 'me', { startRound: 1 })
+    await handle(forge, 'POST', 'accounts', { platform, handle: 'asha' })
+    const task = async (type: string) => {
+      const today = await forge.tasks()
+      if (!today.ready) throw new Error('No plan')
+      return today.tasks.find((t) => t.type === type)!
+    }
+    return { forge, site, task }
+  }
+  const at = now.toISOString()
+
+  it('asks for a problem just above the rating and waits for it', async () => {
+    const { task } = await setUp({ accepted: [{ at, rating: 1100 }] })
+    expect(await task('CODEFORCES_PRACTICE')).toMatchObject({
+      title: 'Solve a Codeforces problem rated 1200 or higher',
+      status: 'PENDING',
+    })
+  })
+
+  it('ticks the Codeforces task when such a problem was accepted today', async () => {
+    const { task } = await setUp({ accepted: [{ at, rating: 1300 }] })
+    expect(await task('CODEFORCES_PRACTICE')).toMatchObject({ status: 'COMPLETED', proven: true })
+  })
+
+  it('ticks the GitHub task only for a contribution today', async () => {
+    const yesterday = await setUp({ lastDay: '2026-12-20' }, 'GITHUB')
+    expect((await yesterday.task('GITHUB_CONTRIBUTION')).status).toBe('PENDING')
+    const today = await setUp({ lastDay: '2026-12-21' }, 'GITHUB')
+    expect((await today.task('GITHUB_CONTRIBUTION')).status).toBe('COMPLETED')
+  })
+
+  it('asks how it went when LeetCode shows the plan problem', async () => {
+    const { site, task, forge } = await setUp({ recent: [] }, 'LEETCODE')
+    await task('LEETCODE_DAILY')
+    site.details = { recent: ['two-sum'] }
+    await forge.connect('LEETCODE', 'asha')
+    expect(await task('LEETCODE_DAILY')).toMatchObject({ status: 'PENDING', seenOnLeetCode: true })
+  })
+
+  it('makes a new task for a new username', async () => {
+    const { forge, site, task } = await setUp({ lastDay: '2026-12-20' }, 'GITHUB')
+    await task('GITHUB_CONTRIBUTION')
+    await forge.disconnect('GITHUB')
+    await forge.connect('GITHUB', 'ravi')
+    expect((await task('GITHUB_CONTRIBUTION')).url).toBe('https://github.com/ravi')
+    expect(site.details).toBeDefined()
+  })
+})

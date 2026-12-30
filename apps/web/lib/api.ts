@@ -34,7 +34,8 @@ const inTrial = () => document.cookie.split('; ').includes(`${TRIAL_COOKIE}=1`)
 async function inBrowser(method: string, path: string, body?: unknown) {
   try {
     const answer = await handle(trial, method, path, body)
-    if (method !== 'GET') touchSample()
+    // Reading a site again changes nothing the visitor wrote.
+    if (method !== 'GET' && !path.startsWith('stats/')) touchSample()
     return answer
   } catch (error) {
     // A programming error has no words a person can use.
@@ -49,8 +50,9 @@ const send = async (method: string, path: string, body?: unknown) =>
 
 export type Answer<K extends keyof Forge> = Awaited<ReturnType<Forge[K]>>
 
-const useGet = <T>(path: string, enabled = true) =>
-  useQuery({ queryKey: [path], queryFn: () => send('GET', path) as Promise<T>, enabled })
+/** `of` tells apart answers from the same address, such as numbers for a changed username. */
+const useGet = <T>(path: string, enabled = true, of = '') =>
+  useQuery({ queryKey: [path, of], queryFn: () => send('GET', path) as Promise<T>, enabled })
 
 export const useMe = () => useGet<Answer<'me'>>('me')
 export const useTasks = () => useGet<Answer<'tasks'>>('tasks')
@@ -58,8 +60,8 @@ export const useCards = () => useGet<Answer<'cards'>>('cards')
 export const useAccounts = () => useGet<Answer<'accounts'>>('accounts')
 export const useGoals = () => useGet<Answer<'goals'>>('goals')
 export const useProgress = () => useGet<Answer<'progress'>>('progress')
-export const useStats = (platform: string, enabled = true) =>
-  useGet<Answer<'stats'>>(`stats/${platform}`, enabled)
+export const useStats = (platform: string, handle: string | undefined) =>
+  useGet<Answer<'stats'>>(`stats/${platform}`, Boolean(handle), handle)
 
 export const useContests = () =>
   useQuery({

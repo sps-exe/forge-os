@@ -25,11 +25,38 @@ const sampleLeetCode = () => ({
   capturedAt: new Date().toISOString(),
 })
 
+const sampleCodeforces = () => ({
+  ...sampleLeetCode(),
+  solvedCount: null,
+  rating: 1184,
+  maxRating: 1243,
+  rank: 'newbie',
+  details: { history: [800, 912, 1035, 1002, 1108, 1243, 1184], accepted: [] },
+})
+
+/** GitHub shows a contribution today, so one task in the sample is already ticked. */
+const sampleGitHub = () => {
+  const now = new Date()
+  return {
+    ...sampleLeetCode(),
+    solvedCount: null,
+    rating: null,
+    streak: 6,
+    details: {
+      year: 412,
+      calendar: '0120310244013201102331040122203141',
+      lastDay: dayIn(timezone(), now),
+    },
+  }
+}
+
+const SAMPLES = { LEETCODE: sampleLeetCode, CODEFORCES: sampleCodeforces, GITHUB: sampleGitHub }
+
 /** Sample numbers stay sample numbers. Any other username is looked up for real. */
 export const trialLookup =
   (real: Lookup): Lookup =>
   async (platform, handle) =>
-    handle === SAMPLE_HANDLE ? sampleLeetCode() : real(platform, handle)
+    handle === SAMPLE_HANDLE ? SAMPLES[platform]() : real(platform, handle)
 
 export const emptyState = (timezone: string): MemoryState => ({
   profile: {
@@ -71,7 +98,11 @@ export function sampleState(now: Date, timezone: string): MemoryState {
     interviewOn: addDays(today, 45),
     startRound: 1,
   }
-  state.accounts = [{ platform: 'LEETCODE', handle: SAMPLE_HANDLE, stats: sampleLeetCode() }]
+  state.accounts = (['LEETCODE', 'CODEFORCES', 'GITHUB'] as const).map((platform) => ({
+    platform,
+    handle: SAMPLE_HANDLE,
+    stats: SAMPLES[platform](),
+  }))
 
   const problems = problemsLeft(new Set(), 1)
   let next = 0

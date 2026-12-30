@@ -1,5 +1,6 @@
 import { addDays, chainOf, dayIn, streakOf, type Day } from './days'
 import { goalsOf } from './goals'
+import { isProven, siteTasks } from './proof'
 import { firstInterval, nextInterval, paceOf, problemsLeft, questionFor, reasonFor } from './plan'
 import { problemAt, PROBLEMS, problemUrl, type Problem } from './problems'
 import {
@@ -16,12 +17,24 @@ import {
 } from './types'
 
 const STATS_FRESH_MS = 2 * 60 * 1000
+/** "Check again" reads the site anew, but not more often than this. */
+export const CHECK_AGAIN_MS = 15 * 1000
+const SITE_TASK: Partial<Record<Platform, Task['type']>> = {
+  CODEFORCES: 'CODEFORCES_PRACTICE',
+  GITHUB: 'GITHUB_CONTRIBUTION',
+}
 const MAX_OWN_TASKS = 10
 const MAX_PROBLEMS_A_DAY = 10
 const MAX_CARDS = 500
 const CHAIN_DAYS = 14
 const HISTORY_DAYS = 7
-const ORDER = ['REVISION', 'LEETCODE_DAILY', 'INTERVIEW_QUESTION']
+const ORDER = [
+  'REVISION',
+  'LEETCODE_DAILY',
+  'CODEFORCES_PRACTICE',
+  'GITHUB_CONTRIBUTION',
+  'INTERVIEW_QUESTION',
+]
 const placeOf = (task: Task) =>
   ORDER.includes(task.type) ? ORDER.indexOf(task.type) : ORDER.length
 
@@ -141,6 +154,9 @@ export class Forge {
         status: 'PENDING',
       })
 
+    for (const task of siteTasks(owner, day, await this.store.accounts()))
+      if (!has(task.type).length) added.push(task)
+
     if (added.length) await this.store.addTasks(day, added)
   }
 
@@ -151,12 +167,18 @@ export class Forge {
     const { slugs, left, pace } = await this.plan(profile, day)
     await this.fillToday(profile.id, day, left, pace.perDay)
 
-    const [tasks, days, accounts, { due }] = await Promise.all([
+    const [tasks, accounts, { due }] = await Promise.all([
       this.store.tasks(day),
-      this.store.days(),
       this.store.accounts(),
       this.cards(),
     ])
+    // Work that the site itself shows ticks its own task.
+    for (const task of tasks)
+      if (task.status === 'PENDING' && isProven(task, accounts, day, profile.timezone)) {
+        await this.store.moveTask(task.id, 'COMPLETED')
+        task.status = 'COMPLETED'
+      }
+    const days = await this.store.days()
     const recent = accounts.find((a) => a.platform === 'LEETCODE')?.stats?.details.recent ?? []
     return {
       day,
@@ -167,6 +189,9 @@ export class Forge {
           if (t.status !== 'PENDING') return true
           // The first version of the app had a daily LeetCode task without a problem in it.
           if (t.type === 'LEETCODE_DAILY') return problemOf(t)
+          if (t.type === 'CODEFORCES_PRACTICE')
+            return accounts.some((a) => a.platform === 'CODEFORCES')
+          if (t.type === 'GITHUB_CONTRIBUTION') return accounts.some((a) => a.platform === 'GITHUB')
           return t.type !== 'REVISION' || due.length
         })
         .sort((a, b) => placeOf(a) - placeOf(b))
@@ -178,6 +203,7 @@ export class Forge {
             problem: problem ?? null,
             reason: problem ? reasonFor(problem, slugs) : null,
             seenOnLeetCode: Boolean(problem && recent.includes(problem.slug)),
+            proven: isProven(task, accounts, day, profile.timezone),
           }
         }),
       streak: streakOf(activeDays(days), latestDay(days, day)),
@@ -372,15 +398,22 @@ export class Forge {
   }
 
   async disconnect(platform: Platform) {
+    const account = (await this.store.accounts()).find((a) => a.platform === platform)
+    // Today's task was made for this username, so the next one gets its own.
+    const type = SITE_TASK[platform]
+    const { day } = await this.today()
+    for (const task of await this.store.tasks(day))
+      if (task.type === type && (task.status !== 'COMPLETED' || account?.handle === 'sample'))
+        await this.store.removeTask(task.id)
     await this.store.removeAccount(platform)
   }
 
   /** If the site cannot be reached, the last saved numbers are returned and marked as old. */
-  async stats(platform: Platform) {
+  async stats(platform: Platform, freshFor = STATS_FRESH_MS) {
     const account = (await this.store.accounts()).find((a) => a.platform === platform)
     if (!account) throw new ForgeError(404, 'This site is not connected.')
     const saved = account.stats
-    if (saved && this.now().getTime() - new Date(saved.capturedAt).getTime() < STATS_FRESH_MS)
+    if (saved && this.now().getTime() - new Date(saved.capturedAt).getTime() < freshFor)
       return { ...saved, old: false }
     try {
       const fresh = await this.lookup(platform, account.handle)
@@ -394,6 +427,13 @@ export class Forge {
 
   /** Plan problems solved on LeetCode count, except today's, which wait for "how did it go?". */
   private async saveStats(platform: Platform, stats: PlatformStats) {
+    const before = (await this.store.accounts()).find((a) => a.platform === platform)
+    // One failed part of an answer must not wipe what was known before.
+    if (platform === 'CODEFORCES' && !stats.details.accepted)
+      stats = {
+        ...stats,
+        details: { ...stats.details, accepted: before?.stats?.details.accepted },
+      }
     await this.store.saveAccount(platform, stats)
     const recent = stats.details.recent ?? []
     if (!recent.length) return

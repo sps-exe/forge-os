@@ -23,11 +23,17 @@ export const explain = {
           why: 'Interviews are spoken. Saying an answer out loud shows you where you get stuck.',
           without: 'You would solve the code, and then go quiet at "tell me about yourself".',
         }
-      : {
-          what: `Your own task is done: +${XP.task} points.`,
-          why: 'It counts for your chain like every other task, because it is practice too.',
-          without: 'Practice outside the plan would be forgotten, and the day would look empty.',
-        },
+      : type === 'CODEFORCES_PRACTICE' || type === 'GITHUB_CONTRIBUTION'
+        ? {
+            what: `Ticked by hand: +${XP.task} points. It counts for your chain.`,
+            why: 'The site can be slow or unreachable, so your word is enough.',
+            without: 'A day you really practised could look empty.',
+          }
+        : {
+            what: `Your own task is done: +${XP.task} points.`,
+            why: 'It counts for your chain like every other task, because it is practice too.',
+            without: 'Practice outside the plan would be forgotten, and the day would look empty.',
+          },
   skipped: (title: string): Told => ({
     what: `"${title}" is skipped for today. No points, and nothing is lost.`,
     why: 'A skipped problem stays first in line, so the plan offers it again tomorrow.',

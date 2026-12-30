@@ -14,6 +14,8 @@ People preparing for coding interviews lose time deciding what to practise, forg
 
 ## What it does
 
+- **Puts your three coding sites on one screen.** LeetCode, Codeforces and GitHub sit side by side with your numbers and whether today's work is done
+- **Ticks tasks by itself.** Each day brings a Codeforces problem just above your rating and one GitHub contribution. When the site shows the work, the task is finished without a button press. When LeetCode shows that you solved today's problem, it asks how it went
 - **Names today's problem.** The plan has 72 free LeetCode problems, six for each of 12 interview topics. You meet every topic early, then again with harder problems
 - **Fits your interview date.** It sets one to three problems a day, and says so when there is not enough time for all of them
 - **Turns the problems you finish here into cards.** A card comes back after 1, 3, 7, 14 and 30 days. If you forget it, it starts again from one day
@@ -22,7 +24,7 @@ People preparing for coding interviews lose time deciding what to practise, forg
 - **Gives points, levels, weekly goals and 13 badges**, all counted from what you really finished
 - **Finds small open-source jobs** in well-known TypeScript, Python, Go and Rust projects that nobody has taken yet
 - **Lists the next LeetCode and Codeforces contests**, and puts them in your calendar
-- **Checks your last 20 solved LeetCode problems** if you add your username, and ticks off those in the plan. It also shows your Codeforces and GitHub numbers, with rating charts and the GitHub calendar
+- **Shows the longer story** on the Progress page: rating charts and the GitHub calendar
 - **Tells you the news**: a card that is due, a contest that starts soon, a badge you won
 - **Explains itself.** After each action it says what happened, why, and what would go wrong without it
 
@@ -78,4 +80,5 @@ One sign-in provider is enough. Its callback address is `/api/auth/callback/gith
 - The LeetCode and GitHub numbers are read the way their own public pages do it. If a site changes that, its numbers stop until the code is updated. The plan and the cards keep working.
 - Without an account, everything is saved in one browser and is lost if you clear its data. Settings can download a copy and load it again.
 - The sample at `/try` is made fresh each day until you change something in it. After that it is yours.
+- Sites are read when you open the page or press "Check again", not in the background. A new solve can take a few minutes to show, and GitHub counts a day by its own clock. Every task can also be ticked by hand.
 - There are no reminders by email or phone, and the list of news you have read stays on one device.

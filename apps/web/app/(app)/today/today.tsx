@@ -8,17 +8,8 @@ import { Loaded } from '@/components/loaded'
 import { Note, type Told } from '@/components/note'
 import { PlanForm } from '@/components/plan-form'
 import { Smithy } from '@/components/smithy'
-import {
-  useAccounts,
-  useCards,
-  useContests,
-  useMe,
-  useRefresh,
-  useSend,
-  useStats,
-  useTasks,
-  type Answer,
-} from '@/lib/api'
+import { Stations } from '@/components/stations'
+import { useCards, useContests, useMe, useSend, useTasks, type Answer } from '@/lib/api'
 import { useDraft } from '@/lib/draft'
 import { explain } from '@/lib/explain'
 import { show, useKeepFocus } from '@/lib/focus'
@@ -215,16 +206,24 @@ function OtherNow({ task, due, then }: { task: Task; due: number; then?: string 
       </>
     )
   const question = task.type === 'INTERVIEW_QUESTION'
+  const site = SITE[task.type]
   return (
     <>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold">
-        {question ? 'Answer this out loud' : 'Do this now'} <Reward points={XP.task} />
+        {question ? 'Answer this out loud' : site ? `Do this on ${site}` : 'Do this now'}{' '}
+        <Reward points={XP.task} />
       </p>
       <h2 className="mt-2 break-words text-3xl sm:text-5xl">{task.title}</h2>
       {question && (
         <p className="mt-3 max-w-xl">
           Take two minutes, as if someone asked you. For a story, say what happened, what you did,
           and how it ended.
+        </p>
+      )}
+      {site && (
+        <p className="mt-3 max-w-xl">
+          It ticks itself once {site} shows the work. That can take a few minutes. You can also tick
+          it by hand.
         </p>
       )}
       <div className="mt-5 flex flex-wrap gap-3">
@@ -266,6 +265,14 @@ const KIND: Record<string, string> = {
   LEETCODE_DAILY: 'LeetCode problem',
   REVISION: 'Cards',
   INTERVIEW_QUESTION: 'Interview question',
+  CODEFORCES_PRACTICE: 'Codeforces problem',
+  GITHUB_CONTRIBUTION: 'GitHub contribution',
+}
+
+/** The tasks a coding site can prove by itself. */
+const SITE: Record<string, string> = {
+  CODEFORCES_PRACTICE: 'Codeforces',
+  GITHUB_CONTRIBUTION: 'GitHub',
 }
 
 function Row({ task, onPick }: { task: Task; onPick: () => void }) {
@@ -284,7 +291,7 @@ function Row({ task, onPick }: { task: Task; onPick: () => void }) {
         <p className="break-words font-bold">{task.title}</p>
         <p>
           {KIND[task.type] ?? 'My own task'}
-          {status === 'COMPLETED' && ', done'}
+          {status === 'COMPLETED' && (task.proven ? `, seen on ${SITE[task.type]}` : ', done')}
           {status === 'SKIPPED' && ', skipped'}
         </p>
       </div>
@@ -297,7 +304,8 @@ function Row({ task, onPick }: { task: Task; onPick: () => void }) {
           Do it now
         </button>
       ) : (
-        task.type !== 'REVISION' && (
+        task.type !== 'REVISION' &&
+        !(task.proven && status === 'COMPLETED') && (
           <button
             className="link shrink-0"
             aria-label={`Undo: ${task.title}`}
@@ -542,24 +550,10 @@ function Side({ data }: { data: Data }) {
   )
 }
 
-/** Reads LeetCode again when the person comes back to this tab, to notice a solved problem. */
-function useLeetCode() {
-  const { data: accounts } = useAccounts()
-  const { dataUpdatedAt } = useStats(
-    'LEETCODE',
-    accounts?.some((a) => a.platform === 'LEETCODE') ?? false,
-  )
-  const refresh = useRefresh()
-  useEffect(() => {
-    if (dataUpdatedAt) void refresh()
-  }, [dataUpdatedAt, refresh])
-}
-
 export function Today() {
   const query = useTasks()
   const { data: me } = useMe()
   const { data: cards } = useCards()
-  useLeetCode()
 
   if (query.data?.ready === false)
     return (
@@ -578,7 +572,7 @@ export function Today() {
     <>
       <div id="forge" />
       <Smithy
-        className="h-[15rem] sm:h-[clamp(22rem,32vw,29rem)]"
+        className="h-[13rem] sm:h-[clamp(18rem,24vw,22rem)]"
         days={streak}
         ready={Boolean(data)}
         done={done}
@@ -621,6 +615,9 @@ export function Today() {
         <Loaded query={{ ...query, data }}>
           {(data) => (
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+              <div className="-mb-8 lg:col-span-2">
+                <Stations data={data} />
+              </div>
               <section className="min-w-0">
                 <List data={data} due={due} />
               </section>

@@ -49,11 +49,16 @@ export async function askLeetCode<T>(query: string, variables = {}): Promise<T> 
   return data
 }
 
-export async function askCodeforces<T>(path: string): Promise<T | null> {
+export async function askCodeforces<T>(path: string, retry = true): Promise<T | null> {
   const res = await get(`https://codeforces.com/api/${path}`)
   const json = await res.json()
   if (json.status === 'OK') return json.result
   if (/not found/i.test(json.comment)) return null
+  // Codeforces allows about one question every two seconds.
+  if (retry && /limit/i.test(json.comment)) {
+    await new Promise((done) => setTimeout(done, 2100))
+    return askCodeforces<T>(path, false)
+  }
   throw new Error(json.comment)
 }
 
@@ -108,11 +113,16 @@ async function leetcode(username: string) {
 async function codeforces(handle: string) {
   type User = { handle: string; rating?: number; maxRating?: number; rank?: string }
   const name = encodeURIComponent(handle)
-  const [users, contests] = await Promise.all([
-    askCodeforces<User[]>(`user.info?handles=${name}`),
-    // The chart is an extra. Without it, the numbers are still worth showing.
-    askCodeforces<{ newRating: number }[]>(`user.rating?handle=${name}`).catch(() => null),
-  ])
+  type Sent = { verdict?: string; creationTimeSeconds: number; problem: { rating?: number } }
+  // One after another: asked all at once, Codeforces refuses some of them.
+  const users = await askCodeforces<User[]>(`user.info?handles=${name}`)
+  // The chart and the submissions are extras. Without them, the numbers are still worth showing.
+  const contests = users
+    ? await askCodeforces<{ newRating: number }[]>(`user.rating?handle=${name}`).catch(() => null)
+    : null
+  const sent = users
+    ? await askCodeforces<Sent[]>(`user.status?handle=${name}&from=1&count=40`).catch(() => null)
+    : null
   const user = users?.[0]
   if (!user) return null
   return {
@@ -120,7 +130,15 @@ async function codeforces(handle: string) {
     rating: user.rating ?? null,
     maxRating: user.maxRating ?? null,
     rank: user.rank ?? null,
-    details: { history: (contests ?? []).slice(-HISTORY).map((c) => c.newRating) },
+    details: {
+      history: (contests ?? []).slice(-HISTORY).map((c) => c.newRating),
+      accepted: sent
+        ?.filter((s) => s.verdict === 'OK')
+        .map((s) => ({
+          at: new Date(s.creationTimeSeconds * 1000).toISOString(),
+          rating: s.problem.rating ?? null,
+        })),
+    },
   }
 }
 
@@ -172,12 +190,13 @@ export function readContributions(html: string) {
     .sort((a, b) => a.day.localeCompare(b.day))
   if (!total || !days.length) throw new Error('The contributions page has changed')
   const calendar = days.map((d) => d.level).join('')
+  const lastDay = days.filter((d) => d.active).at(-1)?.day
   // GitHub counts every day, so rest days end this streak. An empty last day is not over yet.
   const reversed = days.reverse()
   if (!reversed[0]!.active) reversed.shift()
   const end = reversed.findIndex((d) => !d.active)
   return {
     streak: end === -1 ? reversed.length : end,
-    details: { year: Number(total.replaceAll(',', '')), calendar },
+    details: { year: Number(total.replaceAll(',', '')), calendar, lastDay },
   }
 }
