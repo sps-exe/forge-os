@@ -4,12 +4,15 @@ import Link from 'next/link'
 import { useEffect } from 'react'
 import { Check, RefreshCw } from 'lucide-react'
 import { PLATFORM_NAMES, PLATFORMS, type Platform } from '@forge/shared'
-import { useAccounts, useRefresh, useStats, type Answer } from '@/lib/api'
+import { useAccounts, useRefresh, useSend, useStats, type Answer } from '@/lib/api'
 import { HEAT } from '@/lib/colors'
 import { plural } from '@/lib/format'
 
 type Data = Extract<Answer<'tasks'>, { ready: true }>
 type Stats = Answer<'stats'>
+
+const timeOf = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
 const TYPE: Record<Platform, string> = {
   LEETCODE: 'LEETCODE_DAILY',
@@ -20,7 +23,7 @@ const TYPE: Record<Platform, string> = {
 function figure(platform: Platform, s: Stats) {
   if (platform === 'LEETCODE') return { big: s.solvedCount ?? 0, small: 'solved' }
   if (platform === 'CODEFORCES') return { big: s.rating ?? '-', small: s.rank ?? 'not rated yet' }
-  return { big: s.streak ?? 0, small: s.streak === 1 ? 'day streak' : 'days streak' }
+  return { big: s.streak ?? 0, small: 'day streak' }
 }
 
 /** A small picture of each site's own numbers, told in the colours of the iron. */
@@ -89,6 +92,8 @@ function Picture({ platform, stats }: { platform: Platform; stats: Stats }) {
 
 function Station({ platform, handle, data }: { platform: Platform; handle?: string; data: Data }) {
   const { data: stats, isError, isFetching, refetch, dataUpdatedAt } = useStats(platform, handle)
+  const check = useSend<void>('POST', `stats/${platform}`)
+  const busy = isFetching || check.isPending
   const refresh = useRefresh()
   // New numbers can finish a task, so the list is read again after them.
   useEffect(() => {
@@ -97,6 +102,7 @@ function Station({ platform, handle, data }: { platform: Platform; handle?: stri
   const name = PLATFORM_NAMES[platform]
   const tasks = data.tasks.filter((t) => t.type === TYPE[platform] && t.status !== 'SKIPPED')
   const done = tasks.length > 0 && tasks.every((t) => t.status === 'COMPLETED')
+  const seen = !done && tasks.some((t) => t.seenOnLeetCode && t.status === 'PENDING')
 
   return (
     <li className="tile flex min-w-0 flex-col gap-1 !p-3 sm:!p-5">
@@ -131,20 +137,22 @@ function Station({ platform, handle, data }: { platform: Platform; handle?: stri
             className={`mt-auto flex items-center justify-center gap-1 rounded-lg px-1 py-1 text-center font-bold leading-tight max-sm:text-sm ${done ? 'bg-ink text-straw' : 'border-ink border-2 border-dashed'}`}
           >
             {done && <Check className="stamp size-4 shrink-0" strokeWidth={4} aria-hidden />}
-            {done ? 'Done today' : tasks.length ? 'Waiting' : 'No task'}
+            {done ? 'Done today' : seen ? 'Solved! Say how' : tasks.length ? 'Waiting' : 'No task'}
           </p>
-          <p className="text-sm leading-snug max-sm:hidden">
+          <p className="break-words text-xs leading-snug sm:text-sm">
             {handle === 'sample' ? 'Sample numbers' : handle}
-            {stats?.old && ', last saved numbers'}
+            {stats?.old
+              ? ', last saved numbers'
+              : stats && handle !== 'sample' && `, checked ${timeOf(stats.capturedAt)}`}
           </p>
           <button
             className="link self-start text-sm"
-            disabled={isFetching}
-            onClick={() => void refetch()}
+            disabled={busy}
+            onClick={() => check.mutate(undefined, { onSuccess: () => void refetch() })}
             aria-label={`Check ${name} again`}
           >
-            <RefreshCw className={`size-4 ${isFetching ? 'animate-spin' : ''}`} aria-hidden />
-            <span className="max-sm:hidden">{isFetching ? 'Checking...' : 'Check again'}</span>
+            <RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} aria-hidden />
+            <span className="max-sm:hidden">{busy ? 'Checking...' : 'Check again'}</span>
           </button>
         </>
       )}

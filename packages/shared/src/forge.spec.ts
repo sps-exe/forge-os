@@ -147,16 +147,20 @@ describe('the sites prove the work', () => {
     expect((await today.task('GITHUB_CONTRIBUTION')).status).toBe('COMPLETED')
   })
 
-  it('finishes the plan problem once LeetCode shows it, and leaves an undo alone', async () => {
-    const { forge, site, task } = await setUp({ recent: [] }, 'LEETCODE')
-    const { id } = await task('LEETCODE_DAILY')
+  it('asks how it went when LeetCode shows the plan problem', async () => {
+    const { site, task, forge } = await setUp({ recent: [] }, 'LEETCODE')
+    await task('LEETCODE_DAILY')
     site.details = { recent: ['two-sum'] }
-    const later = new Date(now.getTime() + 5 * 60 * 1000)
-    Object.assign(now, { getTime: () => later.getTime() })
-    await forge.stats('LEETCODE')
-    expect((await task('LEETCODE_DAILY')).status).toBe('COMPLETED')
-    await forge.moveTask(id, 'PENDING')
-    await forge.stats('LEETCODE')
-    expect((await task('LEETCODE_DAILY')).status).toBe('PENDING')
+    await forge.connect('LEETCODE', 'asha')
+    expect(await task('LEETCODE_DAILY')).toMatchObject({ status: 'PENDING', seenOnLeetCode: true })
+  })
+
+  it('makes a new task for a new username', async () => {
+    const { forge, site, task } = await setUp({ lastDay: '2026-12-20' }, 'GITHUB')
+    await task('GITHUB_CONTRIBUTION')
+    await forge.disconnect('GITHUB')
+    await forge.connect('GITHUB', 'ravi')
+    expect((await task('GITHUB_CONTRIBUTION')).url).toBe('https://github.com/ravi')
+    expect(site.details).toBeDefined()
   })
 })

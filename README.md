@@ -15,7 +15,7 @@ People preparing for coding interviews lose time deciding what to practise, forg
 ## What it does
 
 - **Puts your three coding sites on one screen.** LeetCode, Codeforces and GitHub sit side by side with your numbers and whether today's work is done
-- **Ticks tasks by itself.** Each day brings a Codeforces problem just above your rating and one GitHub contribution. When the site shows the work, the task is finished without a button press. A plan problem is finished the same way once LeetCode shows it
+- **Ticks tasks by itself.** Each day brings a Codeforces problem just above your rating and one GitHub contribution. When the site shows the work, the task is finished without a button press. When LeetCode shows that you solved today's problem, it asks how it went
 - **Names today's problem.** The plan has 72 free LeetCode problems, six for each of 12 interview topics. You meet every topic early, then again with harder problems
 - **Fits your interview date.** It sets one to three problems a day, and says so when there is not enough time for all of them
 - **Turns the problems you finish here into cards.** A card comes back after 1, 3, 7, 14 and 30 days. If you forget it, it starts again from one day

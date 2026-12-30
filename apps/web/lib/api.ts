@@ -34,7 +34,8 @@ const inTrial = () => document.cookie.split('; ').includes(`${TRIAL_COOKIE}=1`)
 async function inBrowser(method: string, path: string, body?: unknown) {
   try {
     const answer = await handle(trial, method, path, body)
-    if (method !== 'GET') touchSample()
+    // Reading a site again changes nothing the visitor wrote.
+    if (method !== 'GET' && !path.startsWith('stats/')) touchSample()
     return answer
   } catch (error) {
     // A programming error has no words a person can use.

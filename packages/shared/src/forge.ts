@@ -17,6 +17,12 @@ import {
 } from './types'
 
 const STATS_FRESH_MS = 2 * 60 * 1000
+/** "Check again" reads the site anew, but not more often than this. */
+export const CHECK_AGAIN_MS = 15 * 1000
+const SITE_TASK: Partial<Record<Platform, Task['type']>> = {
+  CODEFORCES: 'CODEFORCES_PRACTICE',
+  GITHUB: 'GITHUB_CONTRIBUTION',
+}
 const MAX_OWN_TASKS = 10
 const MAX_PROBLEMS_A_DAY = 10
 const MAX_CARDS = 500
@@ -392,15 +398,22 @@ export class Forge {
   }
 
   async disconnect(platform: Platform) {
+    const account = (await this.store.accounts()).find((a) => a.platform === platform)
+    // Today's task was made for this username, so the next one gets its own.
+    const type = SITE_TASK[platform]
+    const { day } = await this.today()
+    for (const task of await this.store.tasks(day))
+      if (task.type === type && (task.status !== 'COMPLETED' || account?.handle === 'sample'))
+        await this.store.removeTask(task.id)
     await this.store.removeAccount(platform)
   }
 
   /** If the site cannot be reached, the last saved numbers are returned and marked as old. */
-  async stats(platform: Platform) {
+  async stats(platform: Platform, freshFor = STATS_FRESH_MS) {
     const account = (await this.store.accounts()).find((a) => a.platform === platform)
     if (!account) throw new ForgeError(404, 'This site is not connected.')
     const saved = account.stats
-    if (saved && this.now().getTime() - new Date(saved.capturedAt).getTime() < STATS_FRESH_MS)
+    if (saved && this.now().getTime() - new Date(saved.capturedAt).getTime() < freshFor)
       return { ...saved, old: false }
     try {
       const fresh = await this.lookup(platform, account.handle)
@@ -412,12 +425,15 @@ export class Forge {
     }
   }
 
-  /**
-   * Plan problems solved on LeetCode count. Today's one is finished the first time LeetCode shows
-   * it, and only then, so that undoing it stays undone.
-   */
+  /** Plan problems solved on LeetCode count, except today's, which wait for "how did it go?". */
   private async saveStats(platform: Platform, stats: PlatformStats) {
     const before = (await this.store.accounts()).find((a) => a.platform === platform)
+    // One failed part of an answer must not wipe what was known before.
+    if (platform === 'CODEFORCES' && !stats.details.accepted)
+      stats = {
+        ...stats,
+        details: { ...stats.details, accepted: before?.stats?.details.accepted },
+      }
     await this.store.saveAccount(platform, stats)
     const recent = stats.details.recent ?? []
     if (!recent.length) return
@@ -427,14 +443,6 @@ export class Forge {
     const found = PROBLEMS.filter((p) => recent.includes(p.slug) && !known.has(p.slug))
     if (found.length)
       await this.store.saveSolved(found.map((p) => ({ slug: p.slug, confident: true })))
-    // On the first read there is nothing to compare with, so the person is asked how it went.
-    if (!before?.stats) return
-    const old = before.stats.details.recent ?? []
-    for (const task of tasks) {
-      const slug = problemOf(task)?.slug
-      if (slug && task.status === 'PENDING' && recent.includes(slug) && !old.includes(slug))
-        await this.solve(task.id, true)
-    }
   }
 
   async progress() {

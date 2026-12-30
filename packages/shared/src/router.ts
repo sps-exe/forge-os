@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { isDay, isTimezone } from './days'
-import type { Forge } from './forge'
+import { CHECK_AGAIN_MS, type Forge } from './forge'
 import { ForgeError, PLATFORMS } from './types'
 
 /** Postgres cannot store the null character, and nobody types it on purpose. */
@@ -119,7 +119,10 @@ export async function handle(forge: Forge, method: string, path: string, body?: 
     case 'GET progress':
       return forge.progress()
   }
-  if (method === 'GET' && path.startsWith('stats/'))
-    return forge.stats(check(platformInput, path.slice(6)))
+  if ((method === 'GET' || method === 'POST') && path.startsWith('stats/'))
+    return forge.stats(
+      check(platformInput, path.slice(6)),
+      method === 'POST' ? CHECK_AGAIN_MS : undefined,
+    )
   throw new ForgeError(404, 'There is nothing at this address.')
 }

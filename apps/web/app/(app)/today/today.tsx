@@ -305,7 +305,7 @@ function Row({ task, onPick }: { task: Task; onPick: () => void }) {
         </button>
       ) : (
         task.type !== 'REVISION' &&
-        !task.proven && (
+        !(task.proven && status === 'COMPLETED') && (
           <button
             className="link shrink-0"
             aria-label={`Undo: ${task.title}`}
