@@ -70,3 +70,39 @@ describe('what people type', () => {
     expect(today.ready && today.tasks.find((t) => t.id === '1')?.url).toBeNull()
   })
 })
+
+describe('found in the last bug hunt', () => {
+  const day = new Date().toISOString().slice(0, 10)
+  const problem = (number: number, status: 'PENDING' | 'COMPLETED') => ({
+    id: `me-${day}-problem-${number}`,
+    type: 'LEETCODE_DAILY' as const,
+    title: 'Two Sum',
+    url: 'https://leetcode.com/problems/two-sum/',
+    status,
+  })
+  const setUp = async (task: ReturnType<typeof problem>) => {
+    const store = browserStore()
+    await store.savePlan({ startRound: 1 })
+    await store.addTasks(day, [task])
+    return { store, forge: new Forge(store, async (_, name) => stats(name)) }
+  }
+
+  it('adds one more problem when the next number is already taken', async () => {
+    const { store, forge } = await setUp(problem(2, 'COMPLETED'))
+    await forge.anotherProblem()
+    expect((await store.tasks(day)).length).toBe(2)
+  })
+
+  it('does not claim to replace a problem that another tab finished', async () => {
+    const { forge } = await setUp(problem(1, 'COMPLETED'))
+    await expect(forge.alreadyKnow(`me-${day}-problem-1`, 'two-sum')).rejects.toMatchObject({
+      status: 409,
+    })
+  })
+
+  it('removes half characters that a database cannot save', async () => {
+    const { store, forge } = await setUp(problem(1, 'PENDING'))
+    await handle(forge, 'POST', 'tasks', { title: 'x\ud800y 😀' })
+    expect((await store.tasks(day)).map((t) => t.title)).toContain('xy 😀')
+  })
+})

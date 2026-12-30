@@ -98,7 +98,10 @@ export class Forge {
   }
 
   /** Fixed ids mean that two tabs opening at the same moment cannot create a task twice. */
-  private newProblem(owner: string, day: Day, number: number, problem: Problem): Task {
+  private newProblem(owner: string, day: Day, taken: Task[], problem: Problem): Task {
+    // Replanning can remove one from the middle, so counting them would reuse a number.
+    let number = 1
+    while (taken.some((t) => t.id === `${owner}-${day}-problem-${number}`)) number += 1
     return {
       id: `${owner}-${day}-problem-${number}`,
       type: 'LEETCODE_DAILY',
@@ -115,8 +118,8 @@ export class Forge {
 
     const problems = saved.filter(problemOf)
     const free = left.filter((p) => !problems.some((t) => problemOf(t)!.slug === p.slug))
-    for (let number = problems.length + 1; number <= perDay && free.length; number += 1)
-      added.push(this.newProblem(owner, day, number, free.shift()!))
+    for (let count = problems.length; count < perDay && free.length; count += 1)
+      added.push(this.newProblem(owner, day, [...saved, ...added], free.shift()!))
 
     const { due } = await this.cards()
     const [review] = has('REVISION')
@@ -211,14 +214,15 @@ export class Forge {
     const { left, pace } = await this.plan(profile, day)
     if (pace.daysLeft === 0)
       throw new ForgeError(409, 'Today is your interview, so there are no new problems.')
-    const today = (await this.store.tasks(day)).filter(problemOf)
+    const saved = await this.store.tasks(day)
+    const today = saved.filter(problemOf)
     // A double click asks twice. One open problem is enough.
     if (today.some((t) => t.status === 'PENDING')) return
     const problem = left.find((p) => !today.some((t) => problemOf(t)!.slug === p.slug))
     if (!problem) throw new ForgeError(409, 'You have done every problem in your plan.')
     if (today.length >= MAX_PROBLEMS_A_DAY)
       throw new ForgeError(409, 'That is plenty for one day. Come back tomorrow.')
-    await this.store.addTasks(day, [this.newProblem(profile.id, day, today.length + 1, problem)])
+    await this.store.addTasks(day, [this.newProblem(profile.id, day, saved, problem)])
   }
 
   async moveTask(id: string, to: TaskStatus) {
@@ -265,7 +269,9 @@ export class Forge {
     const task = await this.todaysTask(id)
     const problem = problemOf(task)
     // A double click asks twice, and the task already shows the next problem by then.
-    if (problem?.slug !== slug || task.status === 'COMPLETED') return
+    if (problem?.slug !== slug) return
+    if (task.status === 'COMPLETED')
+      throw new ForgeError(409, 'You already finished this one. Reload to see it.')
     await this.store.saveSolved([{ slug, confident: true }])
     const { left } = await this.plan(profile, day)
     const today = await this.store.tasks(day)

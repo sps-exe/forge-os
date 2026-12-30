@@ -7,7 +7,7 @@ import { ForgeError, PLATFORMS } from './types'
 const text = (max: number) =>
   z
     .string()
-    .transform((v) => v.replaceAll('\0', '').trim())
+    .transform((v) => v.replace(/\0|\p{Cs}/gu, '').trim())
     .refine((v) => v.length <= max, `That is too long. Use at most ${max} characters.`)
 const filled = (max: number, message: string) => text(max).refine((v) => v !== '', message)
 

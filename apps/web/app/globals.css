@@ -189,6 +189,15 @@
   backface-visibility: hidden;
 }
 
+/* One very long word must not push anything off a phone screen. Tailwind's own `break-words` does
+   not shrink a flex or grid child, so it wraps anywhere here. */
+.break-words,
+.face,
+[role='status'] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
