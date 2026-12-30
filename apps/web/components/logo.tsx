@@ -12,7 +12,7 @@ export const Mark = ({ className = 'size-9' }: { className?: string }) => (
 export const Logo = ({ href = '/' }: { href?: string }) => (
   <Link href={href} className="flex min-h-11 items-center gap-2.5" aria-label="Forge OS">
     <Mark />
-    <span className="font-poster whitespace-nowrap text-[1.7rem] font-black uppercase leading-none tracking-wide">
+    <span className="font-poster whitespace-nowrap text-[1.45rem] font-black uppercase leading-none tracking-wide min-[360px]:text-[1.7rem]">
       Forge<span className="text-straw"> OS</span>
     </span>
   </Link>
